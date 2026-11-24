@@ -3,9 +3,16 @@
   "account_equity_krw": 10000000,
   "fx_usdkrw_fallback": 1400,
   "journal_path": "data/journal.sqlite",
-  "data": { "source": "auto" },
-  "index": { "kr": "^KS11", "us": "^GSPC" },
-  "screen": { "min_trend_score_to_ask_llm": 3 },
+  "data": {
+    "source": "auto"
+  },
+  "index": {
+    "kr": "^KS11",
+    "us": "^GSPC"
+  },
+  "screen": {
+    "min_trend_score_to_ask_llm": 3
+  },
   "risk": {
     "risk_per_trade_pct": 1.0,
     "max_position_pct": 20,
@@ -18,12 +25,71 @@
     "max_entry_gap_pct": 5,
     "default_time_stop_days": 10
   },
-  "llm": { "model": "", "timeout_sec": 300, "candles_in_prompt": 60 },
+  "llm": {
+    "model": "",
+    "timeout_sec": 300,
+    "candles_in_prompt": 60
+  },
   "watchlist": [
-    { "symbol": "005930", "market": "kr", "name": "삼성전자" },
-    { "symbol": "000660", "market": "kr", "name": "SK하이닉스" },
-    { "symbol": "NVDA", "market": "us", "name": "NVIDIA" },
-    { "symbol": "MSFT", "market": "us", "name": "Microsoft" },
-    { "symbol": "AAPL", "market": "us", "name": "Apple" }
-  ]
+    {
+      "symbol": "005930",
+      "market": "kr",
+      "name": "삼성전자"
+    },
+    {
+      "symbol": "000660",
+      "market": "kr",
+      "name": "SK하이닉스"
+    },
+    {
+      "symbol": "NVDA",
+      "market": "us",
+      "name": "NVIDIA"
+    },
+    {
+      "symbol": "MSFT",
+      "market": "us",
+      "name": "Microsoft"
+    },
+    {
+      "symbol": "AAPL",
+      "market": "us",
+      "name": "Apple"
+    }
+  ],
+  "discovery": {
+    "enabled": true,
+    "source": "yahoo",
+    "workers": 6,
+    "universe": {
+      "kr": {
+        "KOSPI": 200,
+        "KOSDAQ": 150
+      },
+      "us": {
+        "NASDAQ": 200,
+        "NYSE": 200
+      }
+    },
+    "min_price": {
+      "kr": 3000,
+      "us": 10
+    },
+    "min_avg_value_20d": {
+      "kr": 10000000000,
+      "us": 50000000
+    },
+    "min_rs_pct": 70,
+    "min_trend_score": 4,
+    "max_extension_pct": 25,
+    "max_3d_gain_pct": 15,
+    "atr_pct_range": [
+      1.5,
+      7.0
+    ],
+    "max_per_industry": 2,
+    "keep_top": 15,
+    "send_to_llm": 5,
+    "send_to_llm_weak": 2
+  }
 }

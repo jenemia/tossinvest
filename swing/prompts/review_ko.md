@@ -22,6 +22,7 @@
 5. 교훈(lessons)은 다음 판단에 바로 쓸 수 있게 **구체적으로** 쓴다. "신중하자" 같은 말은 쓰지 않는다.
    좋은 예: "NVDA 는 실적 발표 2일 전 돌파가 2번 연속 실패했다 → 실적 1주 전부터는 관망"
 6. 데이터에 없는 사실은 지어내지 않는다.
+7. 발굴 스크리너(8번 자료)도 복기 대상이다. 특정 셋업이 반복해서 -5% 먼저 닿으면 `discovery` 를 target 으로 스크리너 조건 조정을 제안한다(표본 10건 이상일 때만).
 
 ### 출력 형식
 설명 없이 아래 JSON 하나만 출력한다(코드블록 표시 없이). JSON 안의 모든 문장은 **한국어**로 쓴다.
@@ -36,7 +37,7 @@
     {"symbol": "종목코드 또는 _common(전 종목 공통)", "lesson": "다음 판단에 쓸 구체적 교훈 1문장"}
   ],
   "rule_suggestions": [
-    {"target": "_common | markets/kr | markets/us | symbols/<종목코드>", "suggestion": "지침 파일에 넣을 문장", "reason": "반복된 근거(건수·사례)"}
+    {"target": "_common | markets/kr | markets/us | symbols/<종목코드> | discovery", "suggestion": "지침 파일에 넣을 문장", "reason": "반복된 근거(건수·사례)"}
   ],
   "watch_next": ["다음 거래일에 지켜볼 것"]
 }
@@ -71,5 +72,8 @@
 
 ### 7. 이미 기록된 교훈(중복 금지)
 {{existing_lessons}}
+
+### 8. 발굴 스크리너 후보의 사후 성과 (최근 30일, 후보 선정일 종가 기준)
+{{discovery_outcomes}}
 
 위 자료로 복기하고 JSON 하나만 출력하라.

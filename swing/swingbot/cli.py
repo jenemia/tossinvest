@@ -1,9 +1,10 @@
 """swingbot 명령줄.
 
+  python3 -m swingbot discover --market kr|us                 매수 후보 발굴(시총 상위 수백 종목, LLM 없음)
   python3 -m swingbot scan   [--market kr|us] [--symbol X]   지표·1차 필터만 (LLM·주문 없음)
   python3 -m swingbot run    [--market kr|us] [--symbol X] [--force] [--execute]
   python3 -m swingbot review --market kr|us [--date YYYY-MM-DD] [--force]   장 마감 후 복기
-  python3 -m swingbot daily  --market kr|us [--execute]        run + review (launchd 가 호출)
+  python3 -m swingbot daily  --market kr|us [--execute]        discover + run + review (launchd 가 호출)
   python3 -m swingbot status                                   보유·대기·청산 성과
   python3 -m swingbot history SYMBOL [-n 10]                   판단 근거 이력
   python3 -m swingbot rules-new SYMBOL [--name 이름]            종목 지침 파일 만들기
@@ -21,7 +22,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List
 
-from . import rules, tossctl
+from . import data, discovery, rules, tossctl, universe
 from .brokers import make_broker
 from .engine import Engine
 from .journal import Journal
@@ -43,6 +44,27 @@ def _items(cfg: Dict, args) -> List[Dict]:
     if getattr(args, "symbol", None):
         items = [i for i in cfg["watchlist"] if i["symbol"] == args.symbol] or \
                 [{"symbol": args.symbol, "market": args.market or "us"}]
+    return items
+
+
+def _run_items(cfg: Dict, j: Journal, args, mode: str) -> List[Dict]:
+    """판단 대상 = 관심종목 + 최근 발굴 후보(LLM 대상) + 보유·대기 종목(관리가 끊기지 않게)."""
+    items = _items(cfg, args)
+    if getattr(args, "symbol", None):
+        return items
+    markets = [args.market] if getattr(args, "market", None) else ["kr", "us"]
+    have = {i["symbol"] for i in items}
+    extra = []
+    if cfg.get("discovery", {}).get("enabled"):
+        for m in markets:
+            extra += discovery.candidate_items(j, m)
+    for p in j.active(mode):
+        if p["market"] in markets:
+            extra.append({"symbol": p["symbol"], "market": p["market"], "name": p["symbol"]})
+    for it in extra:
+        if it["symbol"] not in have:
+            have.add(it["symbol"])
+            items.append(it)
     return items
 
 
@@ -70,7 +92,21 @@ def cmd_scan(cfg: Dict, args) -> None:
 def cmd_run(cfg: Dict, args) -> None:
     j = _journal(cfg)
     broker = make_broker(cfg["mode"], j, cfg, execute=args.execute)
-    Engine(cfg, j, broker).run(_items(cfg, args), force=args.force)
+    Engine(cfg, j, broker).run(_run_items(cfg, j, args, broker.name), force=args.force)
+
+
+def cmd_discover(cfg: Dict, args) -> None:
+    j = _journal(cfg)
+    cands = discovery.Screener(cfg, j).run(args.market)
+    if not cands:
+        return
+    print(f"{'순위':>4} {'종목':<9}{'이름':<14}{'셋업':<9}{'점수':>6}{'RS':>6}{'추세':>5}{'고점대비':>8}{'ATR%':>6}  근거")
+    for c in cands:
+        m = c["metrics"]
+        print(f"{c['rank']:>4} {c['symbol']:<9}{c['name'][:12]:<14}{c['setup']:<9}{c['score']:>6.1f}{m['rs_pct']:>6.0f}"
+              f"{m['trend_score']:>5}{m['pct_from_52w_high']:>7.1f}%{m['atr_pct']:>6.1f}  "
+              f"{'★' if c['to_llm'] else ' '} {c['why']}")
+    print("★ = 다음 run 에서 Claude 판단 대상")
 
 
 def cmd_review(cfg: Dict, args) -> None:
@@ -83,6 +119,11 @@ def cmd_daily(cfg: Dict, args) -> None:
     from datetime import datetime
     print(f"===== {datetime.now():%Y-%m-%d %H:%M} daily {args.market} =====")
     args.symbol, args.date = None, None
+    if cfg.get("discovery", {}).get("enabled"):
+        try:
+            cmd_discover(cfg, args)
+        except Exception as e:  # noqa: BLE001 - 발굴이 실패해도 관심종목·보유 관리는 계속
+            print(f"[발굴] 실패: {e}")
     cmd_run(cfg, args)
     cmd_review(cfg, args)
 
@@ -148,6 +189,8 @@ def main(argv=None) -> None:
     ap.add_argument("--config", default=str(ROOT / "config.json"))
     sub = ap.add_subparsers(dest="cmd", required=True)
 
+    sp = sub.add_parser("discover")
+    sp.add_argument("--market", choices=["kr", "us"], required=True)
     sp = sub.add_parser("scan")
     sp.add_argument("--symbol")
     sp.add_argument("--market", choices=["kr", "us"])
@@ -181,7 +224,8 @@ def main(argv=None) -> None:
 
     args = ap.parse_args(argv)
     cfg = load_config(Path(args.config))
-    {"scan": cmd_scan, "run": cmd_run, "review": cmd_review, "daily": cmd_daily, "status": cmd_status,
+    data.CACHE_DIR = universe.CACHE_DIR = ROOT / "data" / "cache"
+    {"discover": cmd_discover, "scan": cmd_scan, "run": cmd_run, "review": cmd_review, "daily": cmd_daily, "status": cmd_status,
      "history": cmd_history, "rules-new": cmd_rules_new, "protect": cmd_protect}[args.cmd](cfg, args)
 
 

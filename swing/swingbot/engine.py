@@ -42,7 +42,7 @@ class Engine:
         return self._fx
 
     def analyze(self, item: Dict) -> Dict:
-        candles = data.fetch_daily(item["symbol"], item["market"], self.cfg["data"]["source"])
+        candles = data.fetch_daily(item["symbol"], item["market"], self.cfg["data"]["source"], yahoo=item.get("yahoo"))
         ind = indicators.summarize(candles)
         ix = self.index(item["market"])
         rs = bool(ind.get("ret_3m") is not None and ix.get("ret_3m") is not None and ind["ret_3m"] > ix["ret_3m"])

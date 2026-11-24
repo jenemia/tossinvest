@@ -6,8 +6,11 @@
 from __future__ import annotations
 
 import json
+import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Dict, List, Optional
 
 from . import tossctl
@@ -16,9 +19,25 @@ Candle = Dict[str, float]  # {"date": "YYYY-MM-DD", open, high, low, close, volu
 
 _UA = {"User-Agent": "Mozilla/5.0 (swingbot)"}
 
+#: 일봉 캐시 폴더(cli 가 data/cache 로 설정). None 이면 캐시하지 않는다.
+CACHE_DIR: Optional[Path] = None
+CACHE_TTL_SEC = 3600  # 장중에 받은 미완성 일봉을 오래 쓰지 않도록 1시간
 
-def fetch_daily(symbol: str, market: str, source: str = "auto", count: int = 260) -> List[Candle]:
-    """과거→최신 순서의 일봉 리스트를 돌려준다."""
+
+def fetch_daily(symbol: str, market: str, source: str = "auto", count: int = 260,
+                yahoo: Optional[str] = None) -> List[Candle]:
+    """과거→최신 순서의 일봉 리스트를 돌려준다. yahoo: 야후 심볼을 알면 지정(005930.KS 등)."""
+    cache = CACHE_DIR / "candles" / f"{market}-{symbol}.json" if CACHE_DIR else None
+    if cache and cache.exists() and time.time() - cache.stat().st_mtime < CACHE_TTL_SEC:
+        return json.loads(cache.read_text())[-count:]
+    candles = _fetch_daily(symbol, market, source, count, yahoo)
+    if cache:
+        cache.parent.mkdir(parents=True, exist_ok=True)
+        cache.write_text(json.dumps(candles))
+    return candles
+
+
+def _fetch_daily(symbol: str, market: str, source: str, count: int, yahoo: Optional[str]) -> List[Candle]:
     errors = []
     if source in ("auto", "toss"):
         try:
@@ -30,7 +49,7 @@ def fetch_daily(symbol: str, market: str, source: str = "auto", count: int = 260
             errors.append(f"toss: {e}")
         if source == "toss":
             raise RuntimeError("; ".join(errors))
-    for ysym in _yahoo_symbols(symbol, market):
+    for ysym in ([yahoo] if yahoo else _yahoo_symbols(symbol, market)):
         try:
             candles = _from_yahoo(ysym)
             if candles:
@@ -72,8 +91,15 @@ def _yahoo_symbols(symbol: str, market: str) -> List[str]:
 def _from_yahoo(ysym: str, rng: str = "2y") -> List[Candle]:
     url = f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.request.quote(ysym)}?range={rng}&interval=1d"
     req = urllib.request.Request(url, headers=_UA)
-    with urllib.request.urlopen(req, timeout=20) as resp:
-        data = json.load(resp)
+    for attempt in range(3):  # 429(요청 과다)면 잠깐 쉬고 재시도
+        try:
+            with urllib.request.urlopen(req, timeout=20) as resp:
+                data = json.load(resp)
+            break
+        except urllib.error.HTTPError as e:
+            if e.code != 429 or attempt == 2:
+                raise
+            time.sleep(2 * (attempt + 1))
     res = (data.get("chart", {}).get("result") or [None])[0]
     if not res:
         raise RuntimeError("결과 없음")

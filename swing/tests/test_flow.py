@@ -43,7 +43,7 @@ class Market:
         self.c = uptrend(260)
         self.index = uptrend(260, 3000)
 
-    def fetch(self, symbol, market, source="auto", count=260):
+    def fetch(self, symbol, market, source="auto", count=260, yahoo=None):
         return copy.deepcopy(self.index if symbol.startswith("^") else self.c)
 
     def add_day(self, o, h, l, c):

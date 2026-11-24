@@ -27,7 +27,8 @@ class Reviewer:
 
     def candles(self, it: Dict) -> List[Dict]:
         if it["symbol"] not in self._candles:
-            self._candles[it["symbol"]] = data.fetch_daily(it["symbol"], it["market"], self.cfg["data"]["source"])
+            self._candles[it["symbol"]] = data.fetch_daily(it["symbol"], it["market"], self.cfg["data"]["source"],
+                                                           yahoo=it.get("yahoo") or None)
         return self._candles[it["symbol"]]
 
     def run(self, market: str, as_of: Optional[str] = None, force: bool = False) -> Optional[Path]:
@@ -51,6 +52,7 @@ class Reviewer:
             "closed_stats": self._closed_stats(as_of, symbols),
             "rules_summary": self._rules_summary(items),
             "existing_lessons": self._lessons(symbols),
+            "discovery_outcomes": self._discovery_outcomes(market, as_of),
         }
         self.log(f"[복기] {as_of} {market} 판단 {len(today)}건 · 사건 {len(events)}건 → Claude 복기 중…")
         rv = llm.ask(llm.REVIEW_PROMPT, values, self.cfg["llm"].get("model", ""), self.cfg["llm"]["timeout_sec"])
@@ -112,6 +114,36 @@ class Reviewer:
             lines.append(line)
         return "\n".join(lines)
 
+    def _discovery_outcomes(self, market: str, as_of: str) -> str:
+        """지난 30일 발굴 후보의 사후 성과(스크리너 자체의 품질 점검용)."""
+        start = (date.fromisoformat(as_of) - timedelta(days=30)).isoformat()
+        rows = self.j.screens_between(market, start, as_of)
+        if not rows:
+            return "발굴 기록 없음"
+        stats: Dict[str, List] = {}
+        lines = []
+        for r in rows:
+            try:
+                c = [x for x in self.candles({"symbol": r["symbol"], "market": market, "yahoo": r["yahoo"]})
+                     if x["date"] > r["as_of"]]
+            except Exception:  # noqa: BLE001
+                continue
+            base = json.loads(r["metrics_json"])["close"]
+            if not c:
+                continue
+            fwd = (c[-1]["close"] / base - 1) * 100
+            hit = _first_touch(c, base * 0.95, base * 1.08)  # +8% 가 -5% 보다 먼저인가
+            stats.setdefault(r["setup"], []).append((fwd, hit.startswith("목표"), hit.startswith("손절")))
+            if len(lines) < 15:
+                lines.append(f"- {r['as_of']} {r['rank']}위 {r['symbol']} {r['setup']} 점수 {r['score']} "
+                             f"{'(LLM 대상)' if r['to_llm'] else ''} → {len(c)}거래일 {fwd:+.1f}%, +8%/-5% 중 먼저: {hit}")
+        head = []
+        for k, v in stats.items():
+            n = len(v)
+            head.append(f"{k}: {n}건, 평균 {sum(x[0] for x in v) / n:+.1f}%, +8% 먼저 {sum(x[1] for x in v)}건, "
+                        f"-5% 먼저 {sum(x[2] for x in v)}건")
+        return "\n".join(["셋업별 요약: " + " / ".join(head)] + lines)
+
     def _closed_stats(self, as_of: str, symbols: List[str]) -> str:
         since = (date.fromisoformat(as_of) - timedelta(days=30)).isoformat()
         rs = [p for p in self.j.closed(self.mode, since) if p["symbol"] in symbols]
@@ -138,6 +170,10 @@ class Reviewer:
         for s in symbols + ["_common"]:
             rows += [f"- [{r['as_of']}] {s}: {r['lesson']}" for r in self.j.lessons(s, 10)]
         return "\n".join(rows) or "없음"
+
+
+def _target_path(t) -> str:
+    return "config.json → discovery (docs/discovery_strategy.md)" if t == "discovery" else f"rules/{t}.md"
 
 
 def _first_touch(c: List[Dict], stop: float, target: float) -> str:
@@ -176,7 +212,7 @@ def _markdown(as_of: str, market: str, mode: str, rv: Dict, today, values: Dict)
     L += ["", "## 교훈 (다음 판단 프롬프트에 자동 반영)", ""]
     L += [f"- `{x.get('symbol')}` {x.get('lesson')}" for x in rv.get("lessons") or []] or ["- 없음"]
     L += ["", "## 지침 변경 제안 (검토 후 rules/*.md 에 직접 반영)", ""]
-    L += [f"- [ ] `rules/{x.get('target')}.md` ← {x.get('suggestion')}  \n  근거: {x.get('reason')}"
+    L += [f"- [ ] `{_target_path(x.get('target'))}` ← {x.get('suggestion')}  \n  근거: {x.get('reason')}"
           for x in rv.get("rule_suggestions") or []] or ["- 없음"]
     L += ["", "## 다음 거래일 관찰", ""] + [f"- {w}" for w in rv.get("watch_next") or []]
     L += ["", "## 보유·대기", "", values["open_positions"], "", "## 최근 30일 청산", "", values["closed_stats"], "",

@@ -13,7 +13,7 @@ from __future__ import annotations
 import json
 import shutil
 import sqlite3
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional
 
@@ -57,6 +57,14 @@ CREATE TABLE IF NOT EXISTS reviews (
 CREATE TABLE IF NOT EXISTS lessons (
   id INTEGER PRIMARY KEY, ts TEXT, as_of TEXT, symbol TEXT, lesson TEXT, review_id INTEGER
 );
+CREATE TABLE IF NOT EXISTS screen_runs (
+  id INTEGER PRIMARY KEY, ts TEXT, as_of TEXT, market TEXT, regime TEXT, funnel_json TEXT
+);
+CREATE TABLE IF NOT EXISTS screens (
+  id INTEGER PRIMARY KEY, run_id INTEGER, as_of TEXT, market TEXT, rank INTEGER, symbol TEXT, name TEXT,
+  yahoo TEXT, industry TEXT, setup TEXT, why TEXT, score REAL, score_parts TEXT, to_llm INTEGER, metrics_json TEXT
+);
+CREATE INDEX IF NOT EXISTS ix_screens ON screens(market, as_of);
 CREATE TABLE IF NOT EXISTS broker_log (
   id INTEGER PRIMARY KEY, ts TEXT, kind TEXT, request_json TEXT, response_json TEXT
 );
@@ -176,6 +184,37 @@ class Journal:
 
     def lessons(self, symbol: str, limit: int = 5) -> List[sqlite3.Row]:
         return list(self.db.execute("SELECT * FROM lessons WHERE symbol=? ORDER BY id DESC LIMIT ?", (symbol, limit)))
+
+    # ------------------------------------------------------------ discovery
+    def save_screen(self, as_of: str, market: str, regime: str, funnel: Dict, cands: List[Dict]) -> int:
+        """같은 날·시장 결과는 덮어쓴다(재실행해도 한 벌만 남김)."""
+        old = [r[0] for r in self.db.execute("SELECT id FROM screen_runs WHERE as_of=? AND market=?", (as_of, market))]
+        for rid in old:
+            self.db.execute("DELETE FROM screens WHERE run_id=?", (rid,))
+            self.db.execute("DELETE FROM screen_runs WHERE id=?", (rid,))
+        cur = self.db.execute("INSERT INTO screen_runs(ts,as_of,market,regime,funnel_json) VALUES(?,?,?,?,?)",
+                              (_now(), as_of, market, regime, _j(funnel)))
+        rid = int(cur.lastrowid)
+        for c in cands:
+            self.db.execute(
+                "INSERT INTO screens(run_id,as_of,market,rank,symbol,name,yahoo,industry,setup,why,score,score_parts,"
+                "to_llm,metrics_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (rid, as_of, market, c["rank"], c["symbol"], c["name"], c["yahoo"], c["industry"], c["setup"],
+                 c["why"], c["score"], _j(c["score_parts"]), int(c["to_llm"]), _j(c["metrics"])))
+        self.db.commit()
+        return rid
+
+    def latest_screen(self, market: str, max_age_days: int = 3) -> List[sqlite3.Row]:
+        cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
+        run = self.db.execute("SELECT * FROM screen_runs WHERE market=? AND as_of>=? ORDER BY as_of DESC, id DESC LIMIT 1",
+                              (market, cutoff)).fetchone()
+        if not run:
+            return []
+        return list(self.db.execute("SELECT * FROM screens WHERE run_id=? ORDER BY rank", (run["id"],)))
+
+    def screens_between(self, market: str, start: str, end: str) -> List[sqlite3.Row]:
+        return list(self.db.execute("SELECT * FROM screens WHERE market=? AND as_of>=? AND as_of<? ORDER BY as_of, rank",
+                                    (market, start, end)))
 
     # ------------------------------------------------------------------ etc
     def log_broker(self, kind: str, req: Dict, resp) -> None:

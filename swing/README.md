@@ -1,6 +1,6 @@
 # 스윙매매 자동화 (swingbot)
 
-일봉 → 지표(코드) → 지침·교훈을 넣은 Claude 판단 → 리스크 게이트(코드) → **주입된 브로커**(모의/미리보기/실거래) → 근거 DB → 장 마감 후 복기.
+**발굴(코드, 수백 종목)** → 일봉 → 지표(코드) → 지침·교훈을 넣은 Claude 판단 → 리스크 게이트(코드) → **주입된 브로커**(모의/미리보기/실거래) → 근거 DB → 장 마감 후 복기.
 
 ```
                    rules/_common.md · markets/<kr|us>.md · symbols/<종목>.md
@@ -15,6 +15,15 @@ watchlist → data → indicators → Engine ──┼─→ llm (prompts/swing_
                    journal.sqlite (decisions·positions·position_events) ──→ Reviewer (prompts/review_ko.md)
                                                                              → reviews/<날짜>-<시장>-<모드>.md
 ```
+
+## 0. 매수 후보 발굴
+
+`python3 -m swingbot discover --market kr|us` — 시총 상위(국내 350, 미국 400)를 코드만으로 걸러 후보를 고른다(LLM 없음, 30~60초).
+유동성 → 추세 템플릿 + 상대강도 백분위 → 셋업(돌파/타이트 베이스/눌림목) → 과열 제외 → 100점 점수·업종 분산 순서다.
+상위 N개(강세장 5, 약세장 2)만 다음 `run`에서 Claude가 판단하고, 발굴 근거는 프롬프트에 메모로 들어간다.
+전략 전체와 수치는 **[docs/discovery_strategy.md](docs/discovery_strategy.md)**, 설정은 `config.json` → `discovery`에 있다.
+
+판단 대상 = 관심종목(`watchlist`) + 최근 발굴 후보 + 보유·대기 종목(후보에서 빠져도 관리는 계속).
 
 ## 1. 모의 ↔ 실거래 전환 (브로커 공급자)
 
@@ -49,9 +58,10 @@ sqlite3 data/journal.sqlite "select as_of,symbol,action,final_action,thesis from
 
 ## 3. 장 마감 후 복기
 
-`python3 -m swingbot review --market kr|us` (또는 `daily` = run + review)
+`python3 -m swingbot review --market kr|us` (또는 `daily` = discover + run + review)
 
 - 입력: 오늘의 판단과 근거, 포지션 사건, 보유 현황(R 단위), **과거 30일 판단의 사후 결과**(이후 최고·최저·종가, 제시한 손절·목표 중 먼저 닿은 것), 30일 청산 성과, 현재 지침
+- 발굴 후보의 사후 성과(셋업별로 +8%와 -5% 중 먼저 닿은 쪽)도 함께 보고, 스크리너 조건 조정을 제안할 수 있다.
 - 원칙: 결과와 과정을 분리해서 본다. 5거래일이 안 된 판단은 평가를 미룬다(TOO_EARLY). 같은 실수가 반복될 때만 규칙을 바꾸자고 제안한다.
 - 출력: `reviews/<날짜>-<시장>-<모드>.md`(판단 평가, 교훈, 지침 변경 제안 체크리스트, 다음 거래일 관찰 포인트)
   - **교훈** → `lessons` 테이블에 쌓이고, 다음 판단 프롬프트에 종목별 최신 5개와 공통 3개가 자동으로 들어간다.
@@ -89,14 +99,15 @@ sh launchd/install.sh uninstall  # 해제
 ## 명령 요약
 
 ```bash
-python3 -m swingbot scan [--market kr]          # 지표·후보 (무료)
+python3 -m swingbot discover --market kr        # 후보 발굴 (무료, 30~60초)
+python3 -m swingbot scan [--market kr]          # 관심종목 지표 (무료)
 python3 -m swingbot run  [--market us] [--symbol NVDA] [--force] [--execute]
 python3 -m swingbot review --market kr [--date 2026-11-24] [--force]
-python3 -m swingbot daily  --market us          # run + review
+python3 -m swingbot daily  --market us          # discover + run + review
 python3 -m swingbot status                      # 보유·대기·성과·최근 복기
 python3 -m swingbot history SYMBOL
 python3 -m swingbot rules-new SYMBOL
-python3 -m unittest discover -s tests -v        # 오프라인 테스트(모의·가짜 실거래·지침·복기)
+python3 -m unittest discover -s tests -v        # 오프라인 테스트 15개(모의·가짜 실거래·지침·복기·발굴)
 ```
 
 비용: LLM 판단은 후보 종목당 약 $0.1(20초 정도), 복기는 시장별 하루 1회에 약 $0.1~0.2. 추세 점수가 낮은 종목은 LLM을 부르지 않는다.
@@ -114,7 +125,7 @@ python3 -m unittest discover -s tests -v        # 오프라인 테스트(모의�
 
 ## 로드맵
 
-1. 백테스트(과거 일봉을 날짜별로 잘라 같은 프롬프트로 판단)
+1. 백테스트: 과거 날짜별로 발굴 깔때기를 다시 돌려 셋업별 사후 성과 측정 → 조건 수치 검증(LLM 판단은 그다음)
 2. 계좌 평가금 자동 조회(지금은 `account_equity_krw` 고정값), 실적 발표일 데이터
 3. 대시보드(`web/`) 스윙 탭: 판단 근거·복기 열람
 
