@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>토스 주식</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<header>
+  <h1>토스 주식</h1>
+  <nav class="tabs" role="tablist">
+    <a href="#home" data-tab="home" role="tab">홈</a>
+    <a href="#analysis" data-tab="analysis" role="tab">주식분석</a>
+  </nav>
+  <div class="meta" data-only="home"><span id="updated">불러오는 중…</span> <button id="refresh" type="button">새로고침</button></div>
+</header>
+
+<main id="view-home" data-view="home">
+
+<section id="login" class="notice" hidden>
+  <strong>토스증권 로그인이 필요합니다.</strong>
+  <p>맥미니 터미널에서 <code>tossctl auth login --phone</code> 을 실행하고 토스 앱 알림을 승인하세요. <b>이 기기 로그인 유지</b>까지 승인해야 세션이 오래 유지됩니다.</p>
+  <p class="sub" id="login-detail"></p>
+</section>
+
+<section class="cards" id="summary"></section>
+
+<section class="row">
+  <div class="panel"><h2>시장 지수</h2><div id="index" class="list"></div></div>
+  <div class="panel"><h2>환율</h2><div id="fx" class="list"></div></div>
+</section>
+
+<section class="panel">
+  <h2>보유 종목 <span id="pos-count" class="count"></span></h2>
+  <div class="table-wrap"><table id="positions">
+    <thead><tr><th>종목</th><th class="n">수량</th><th class="n">평균가</th><th class="n">현재가</th><th class="n">평가금액</th><th class="n">평가손익</th><th class="n">수익률</th><th class="n">오늘</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+<section class="panel">
+  <h2>주문 내역</h2>
+  <div class="table-wrap"><table id="orders">
+    <thead><tr><th>종목</th><th>구분</th><th>상태</th><th class="n">수량</th><th class="n">체결</th><th class="n">가격</th><th>주문일</th></tr></thead>
+    <tbody></tbody>
+  </table></div>
+</section>
+
+</main>
+
+<main id="view-analysis" data-view="analysis" hidden>
+  <section class="panel">
+    <h2>종목 분석 리포트</h2>
+    <form id="an-form" autocomplete="off">
+      <div class="search-box">
+        <input id="an-query" type="search" placeholder="한국·미국 종목명 또는 티커 (예: 삼성전자, 005930, AAPL, 엔비디아)" maxlength="60" required>
+        <ul id="an-suggest" class="suggest" hidden></ul>
+      </div>
+      <div id="an-picked" class="picked" hidden></div>
+      <textarea id="an-notes" rows="2" maxlength="1000" placeholder="특별히 궁금한 점이나 우려 사항 (선택) — 예: 관세 영향, 배당 지속 가능성"></textarea>
+      <div class="form-row">
+        <span class="sub">네이버 금융·야후 파이낸스 데이터에 웹 검색(공시·실적 자료)을 더해 작성하므로 3~10분 걸립니다. 토스 로그인은 필요 없습니다. 창을 닫아도 계속 만들어집니다.</span>
+        <button id="an-submit" type="submit" class="primary">리포트 만들기</button>
+      </div>
+      <div id="an-msg" class="sub"></div>
+    </form>
+  </section>
+
+  <div class="an-layout">
+    <aside class="panel an-list">
+      <h2>리포트 목록</h2>
+      <div id="an-reports" class="list"></div>
+    </aside>
+    <section class="panel an-view" id="an-view">
+      <div class="empty">왼쪽 목록에서 리포트를 고르거나 새로 만드세요.</div>
+    </section>
+  </div>
+</main>
+
+<footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
+<script src="./app.js"></script>
+<script src="./analysis.js"></script>
+</body>
+</html>

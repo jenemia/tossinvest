@@ -1,0 +1,5 @@
+vendor/
+web/reports/
+.DS_Store
+*.log
+.env
