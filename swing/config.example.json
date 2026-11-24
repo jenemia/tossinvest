@@ -1,0 +1,29 @@
+{
+  "mode": "paper",
+  "account_equity_krw": 10000000,
+  "fx_usdkrw_fallback": 1400,
+  "journal_path": "data/journal.sqlite",
+  "data": { "source": "auto" },
+  "index": { "kr": "^KS11", "us": "^GSPC" },
+  "screen": { "min_trend_score_to_ask_llm": 3 },
+  "risk": {
+    "risk_per_trade_pct": 1.0,
+    "max_position_pct": 20,
+    "max_open_positions": 5,
+    "max_new_entries_per_day": 2,
+    "max_stop_pct": 10,
+    "min_rr": 2.0,
+    "min_confidence": 0.6,
+    "min_trend_score": 4,
+    "max_entry_gap_pct": 5,
+    "default_time_stop_days": 10
+  },
+  "llm": { "model": "", "timeout_sec": 300, "candles_in_prompt": 60 },
+  "watchlist": [
+    { "symbol": "005930", "market": "kr", "name": "삼성전자" },
+    { "symbol": "000660", "market": "kr", "name": "SK하이닉스" },
+    { "symbol": "NVDA", "market": "us", "name": "NVIDIA" },
+    { "symbol": "MSFT", "market": "us", "name": "Microsoft" },
+    { "symbol": "AAPL", "market": "us", "name": "Apple" }
+  ]
+}

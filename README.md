@@ -68,3 +68,7 @@ brew upgrade tossctl                                 # CLI 업데이트
 ```
 
 주의: WTS 기반 기능은 토스증권 웹 내부 API를 비공식으로 쓰므로 예고 없이 깨질 수 있고, 약관 위반 소지가 있다. 결과에 대한 책임은 본인에게 있다.
+
+## 6. 스윙매매 자동화
+
+`swing/` — 일봉 지표 + Claude 판단 프롬프트 + 리스크 게이트 + tossctl 주문. 기본은 모의(paper) 모드. 자세한 내용은 [swing/README.md](swing/README.md).
