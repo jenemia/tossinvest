@@ -111,3 +111,11 @@ button.link { border: 0; background: none; color: var(--accent); padding: 0 4px;
 .report pre { background: var(--bg); padding: 10px; border-radius: 6px; overflow-x: auto; font-size: 12px; }
 .report-actions { display: flex; justify-content: flex-end; gap: 6px; margin-bottom: 10px; }
 button.danger { color: var(--up); }
+
+/* 리포트 표: 열 단위 정렬, 숫자 열 너비 고정 */
+.report table.md th, .report table.md td { vertical-align: top; }
+.report table.md .n { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.report table.md .c { text-align: center; }
+.report table.md.fixed { table-layout: fixed; min-width: 640px; }
+.report table.md.fixed td:first-child, .report table.md.fixed th:first-child { overflow-wrap: anywhere; }
+.report table.md td:first-child { font-weight: 500; }

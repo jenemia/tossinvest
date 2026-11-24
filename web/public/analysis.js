@@ -36,6 +36,33 @@ function figure(svg) {
   return `<figure class="fig"><img src="data:image/svg+xml;charset=utf-8,${encodeURIComponent(withNs)}" alt="${esc(title.trim())}"${size} loading="lazy"></figure>`;
 }
 
+// ── 표: 정렬은 셀이 아니라 열 단위로 정한다 ──
+// 숫자 셀: 부호(+, -, −)·통화기호·각주(*)·단위가 붙은 수치. "확인 불가", "-" 같은 빈 값은 판정에서 뺀다.
+const NUM_CELL = /^[(]?[-+−–]?[$₩]?\s?[\d][\d,.]*\s*(%p?|bp|배|x|×|원|달러|USD|KRW|억원?|조원?|만원?|천원?|백만|십억|[KMBT])?[)]?\s*\**$/i;
+const EMPTY_CELL = /^(-|–|—|n\/?a|확인 ?불가|해당 ?없음|없음|미공시|\s*)$/i;
+const plain = (c) => c.replace(/\*\*|`/g, '').trim();
+function mdTable(head, marks, rows) {
+  const n = Math.max(head.length, ...rows.map((r) => r.length));
+  const align = [];
+  for (let k = 0; k < n; k++) {
+    const mk = marks[k] || '';
+    if (/^:-+:$/.test(mk)) { align.push('c'); continue; }
+    if (/^-+:$/.test(mk)) { align.push('r'); continue; }
+    const vals = rows.map((r) => plain(r[k] ?? '')).filter((c) => !EMPTY_CELL.test(c));
+    const nums = vals.filter((c) => NUM_CELL.test(c)).length;
+    align.push(k > 0 && (!vals.length || nums / vals.length >= 0.6) ? 'r' : 'l'); // 전부 빈 값인 열은 숫자 열로
+  }
+  // 숫자 열이 대부분이면 너비를 고정: 첫 열(항목명)은 넓게, 숫자 열은 같은 너비로.
+  const numCols = align.filter((a) => a === 'r').length;
+  const fixed = numCols >= 2 && numCols >= n - 1;
+  const first = fixed ? Math.min(34, Math.max(18, 100 - numCols * 14)) : 0;
+  const colgroup = fixed ? `<colgroup><col style="width:${first}%">${'<col>'.repeat(n - 1)}</colgroup>` : '';
+  const cls = (k) => (align[k] === 'r' ? ' class="n"' : align[k] === 'c' ? ' class="c"' : '');
+  const row = (r, tag) => Array.from({ length: n }, (_, k) => `<${tag}${cls(k)}>${inline(r[k] ?? '')}</${tag}>`).join('');
+  return `<div class="table-wrap"><table class="md${fixed ? ' fixed' : ''}">${colgroup}<thead><tr>${row(head, 'th')}</tr></thead><tbody>${
+    rows.map((r) => `<tr>${row(r, 'td')}</tr>`).join('')}</tbody></table></div>`;
+}
+
 function markdown(md) {
   const lines = md.replace(/\r/g, '').split('\n');
   const out = [];
@@ -56,12 +83,11 @@ function markdown(md) {
     if ((m = l.match(/^(#{1,4})\s+(.*)/))) { const n = Math.min(m[1].length + 1, 5); out.push(`<h${n}>${inline(m[2])}</h${n}>`); i++; continue; }
     if (/^\s*(-{3,}|\*{3,})\s*$/.test(l)) { out.push('<hr>'); i++; continue; }
     if (/^\s*\|/.test(l) && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1] || '')) {
-      const head = cells(l); i += 2;
+      const head = cells(l);
+      const marks = cells(lines[i + 1]); i += 2;
       const rows = [];
       while (i < lines.length && /^\s*\|/.test(lines[i])) rows.push(cells(lines[i++]));
-      const isNum = (c) => /^[-+]?[\d,.]+\s*(%|배|x|원|달러|억|조|bp)?$/.test(c.replace(/[$₩]/g, ''));
-      out.push(`<div class="table-wrap"><table class="md"><thead><tr>${head.map((h) => `<th>${inline(h)}</th>`).join('')}</tr></thead><tbody>${
-        rows.map((r) => `<tr>${r.map((c) => `<td${isNum(c) ? ' class="n"' : ''}>${inline(c)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`);
+      out.push(mdTable(head, marks, rows));
       continue;
     }
     if (/^\s*>/.test(l)) {

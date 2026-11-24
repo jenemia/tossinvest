@@ -55,7 +55,7 @@ tossctl skill install                # tossctl 스킬 설치
   - 도표는 `<img>` 데이터 URI로 표시하므로 SVG 안의 스크립트·외부 리소스는 실행되지 않는다.
   - Claude Code에도 플러그인으로 설치되어 있다(`diagram-design@diagram-design`, user scope). 대화 중 도표가 필요하면 바로 쓸 수 있다.
 - 리포트 화면의 **HTML 다운로드**(도표 포함 단일 파일, 오프라인 열람 가능)와 **삭제** 버튼.
-- 1건에 약 10분, 약 $2 안팎(도표 포함). 동시 2건까지. 결과는 `web/reports/<id>.json`에 저장된다.
+- 모델: Sonnet (`REPORT_MODEL=sonnet`, launchd plist에 설정). claude.ai 구독 로그인으로 실행되어 별도 과금은 없고 구독 사용 한도에서 차감된다. 리포트에 남는 `cost`는 API 정가 환산 추정치다. 동시 2건까지. 결과는 `web/reports/<id>.json`에 저장된다.
 - 환경변수: `REPORT_MODEL`(기본: claude 기본 모델), `REPORT_TIMEOUT_MIN`(기본 20), `CLAUDE`(CLI 경로), `DIAGRAM_SKILL`(스킬 경로).
 
 ## 운영
