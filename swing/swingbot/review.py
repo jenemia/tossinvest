@@ -11,7 +11,7 @@ from datetime import date, timedelta
 from pathlib import Path
 from typing import Dict, List, Optional
 
-from . import data, indicators, llm, rules
+from . import data, indicators, llm, portfolio, regime, rules
 from .journal import Journal
 
 REVIEWS_DIR = Path(__file__).resolve().parent.parent / "reviews"
@@ -53,6 +53,7 @@ class Reviewer:
             "rules_summary": self._rules_summary(items),
             "existing_lessons": self._lessons(symbols),
             "discovery_outcomes": self._discovery_outcomes(market, as_of),
+            "portfolio": self._portfolio(idx_c),
         }
         self.log(f"[복기] {as_of} {market} 판단 {len(today)}건 · 사건 {len(events)}건 → Claude 복기 중…")
         rv = llm.ask(llm.REVIEW_PROMPT, values, self.cfg["llm"].get("model", ""), self.cfg["llm"]["timeout_sec"])
@@ -114,6 +115,20 @@ class Reviewer:
             lines.append(line)
         return "\n".join(lines)
 
+    def _portfolio(self, idx_c: List[Dict]) -> str:
+        reg, desc = regime.classify(indicators.summarize(idx_c))
+        snap = portfolio.snapshot(self.j, self.mode, self.cfg["account_equity_krw"],
+                                  data.fetch_fx_usdkrw(self.cfg["fx_usdkrw_fallback"]))
+        st = portfolio.streak(self.j, self.mode, self.cfg["cash"]["losing_streak"]["window"], self.cfg["cash"]["losing_streak"].get("reset_on", ""))
+        pol = portfolio.policy(self.cfg, reg, st)
+        rejected = self.j.db.execute(
+            "SELECT COUNT(*) FROM decisions WHERE mode=? AND final_action='REJECTED' AND as_of>=date(?, '-30 day') "
+            "AND (reject_reasons LIKE '%현금%' OR reject_reasons LIKE '%위험여유%' OR reject_reasons LIKE '%위험이 남은%')",
+            (self.mode, idx_c[-1]["date"])).fetchone()[0]
+        return (f"{portfolio.describe(snap, pol)}\n- 국면 근거: {desc}\n"
+                f"- 최근 {st['n']}건 청산 합계 {st['sum_r']:+.2f}R, 연속 손실 {st['consecutive_losses']}건\n"
+                f"- 최근 30일 현금·위험 한도로 거절된 BUY: {rejected}건 (4번 자료에서 그 종목의 사후 결과 확인)")
+
     def _discovery_outcomes(self, market: str, as_of: str) -> str:
         """지난 30일 발굴 후보의 사후 성과(스크리너 자체의 품질 점검용)."""
         start = (date.fromisoformat(as_of) - timedelta(days=30)).isoformat()
@@ -173,7 +188,8 @@ class Reviewer:
 
 
 def _target_path(t) -> str:
-    return "config.json → discovery (docs/discovery_strategy.md)" if t == "discovery" else f"rules/{t}.md"
+    return {"discovery": "config.json → discovery (docs/discovery_strategy.md)",
+            "cash": "config.json → cash (docs/cash_policy.md)"}.get(t, f"rules/{t}.md")
 
 
 def _first_touch(c: List[Dict], stop: float, target: float) -> str:

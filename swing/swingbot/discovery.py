@@ -18,6 +18,7 @@ from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, List, Optional, Tuple
 
 from . import data, indicators, universe
+from . import regime as rg
 from .indicators import atr, rsi, sma
 from .journal import Journal
 
@@ -208,7 +209,8 @@ class Screener:
         funnel["5_최종"] = len(picked)
 
         regime = self._regime(market)
-        n_llm = dc["send_to_llm"] if regime == "강세" else dc["send_to_llm_weak"]
+        n_llm = {rg.BULL: dc["send_to_llm"], rg.NEUTRAL: dc.get("send_to_llm_neutral", dc["send_to_llm_weak"]),
+                 rg.BEAR: dc["send_to_llm_weak"]}[regime]
         out = []
         for rank, r in enumerate(picked, 1):
             cand = {
@@ -228,9 +230,9 @@ class Screener:
     def _regime(self, market: str) -> str:
         try:
             ix = indicators.summarize(data.fetch_daily(self.cfg["index"][market], market, source="yahoo"))
-            return "강세" if ix["close"] > (ix["sma50"] or 0) else "약세"
+            return rg.classify(ix)[0]
         except Exception:  # noqa: BLE001
-            return "약세"
+            return rg.BEAR
 
 
 def candidate_items(j: Journal, market: str, max_age_days: int = 3) -> List[Dict]:

@@ -135,6 +135,13 @@ def cmd_status(cfg: Dict, args) -> None:
     for p in j.active(mode):
         print(f"  {p['status']:<8}{p['symbol']:<10}{p['qty']:>6}주 진입 {p['fill_price'] or p['entry_price']} "
               f"손절 {p['stop']} 목표 {p['target']}")
+    eng = Engine(cfg, j, make_broker("paper", j, cfg), log=lambda *_: None)
+    eng.broker.name = mode  # 조회 전용: 해당 모드의 포지션 기준으로 계산
+    for m in ("kr", "us"):
+        try:
+            print(f"[현금·위험 {m.upper()}]\n{eng.cash_state(m, cfg)['text']}")
+        except Exception as e:  # noqa: BLE001
+            print(f"[현금·위험 {m.upper()}] 계산 실패: {e}")
     closed = j.closed(mode)
     if closed:
         rs = [p["r_multiple"] or 0 for p in closed]

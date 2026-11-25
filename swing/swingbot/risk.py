@@ -26,6 +26,7 @@ def check_entry(d: Dict, ind: Dict, item: Dict, cfg: Dict, ctx: Dict) -> Tuple[b
     """BUY 결정을 검증하고 통과하면 주문 계획(plan)을 만든다.
 
     ctx: equity_krw, fx_usdkrw, open_positions(int), entries_today(int), holding(bool)
+         cash_policy(선택, portfolio.policy), room(선택, portfolio.room) — 없으면 현금 한도 미적용
     """
     r = cfg["risk"]
     market = item["market"]
@@ -61,19 +62,36 @@ def check_entry(d: Dict, ind: Dict, item: Dict, cfg: Dict, ctx: Dict) -> Tuple[b
         why.append("이미 보유 중(추가매수는 v1에서 막음)")
     if ctx["open_positions"] >= r["max_open_positions"]:
         why.append(f"보유·대기 종목 {ctx['open_positions']}개 = 한도")
-    if ctx["entries_today"] >= r["max_new_entries_per_day"]:
-        why.append(f"오늘 신규 진입 {ctx['entries_today']}건 = 한도")
+    pol = ctx.get("cash_policy") or {}
+    max_entries = min(r["max_new_entries_per_day"], pol.get("max_new_entries_per_day", 10 ** 9))
+    if ctx["entries_today"] >= max_entries:
+        why.append(f"오늘 신규 진입 {ctx['entries_today']}건 = 한도({pol.get('applied', '기본')} {max_entries}건)")
+    if pol.get("halt_new_entries"):
+        why.append("연속 손실로 신규 진입 중단 상태(현금 정책)")
+    snap = ctx.get("snapshot")
+    if pol and snap and snap["at_risk_positions"] >= pol["max_at_risk_positions"]:
+        why.append(f"위험이 남은 포지션 {snap['at_risk_positions']}개 = {pol['applied']} 한도 "
+                   f"{pol['max_at_risk_positions']}개 (기존 포지션 손절가를 원가 이상으로 올린 뒤 추가 진입)")
 
-    # 수량: 계좌의 risk_per_trade_pct 만큼만 잃도록(1R) 계산, 종목당 최대 비중으로 한 번 더 제한
+    # 수량 = 네 상한 중 최소: ①1회 위험(1R × 국면 배수) ②종목 최대 비중 ③현금 여유(최소 현금 비중) ④열린 위험 여유
     fx = ctx["fx_usdkrw"] if market == "us" else 1.0
     equity_local = ctx["equity_krw"] / fx
-    risk_budget = equity_local * r["risk_per_trade_pct"] / 100
+    risk_budget = equity_local * r["risk_per_trade_pct"] / 100 * pol.get("risk_mult", 1.0)
     per_share_risk = entry - stop
-    qty = math.floor(risk_budget / per_share_risk) if per_share_risk > 0 else 0
-    max_qty = math.floor(equity_local * r["max_position_pct"] / 100 / entry)
-    qty = min(qty, max_qty)
+    caps = {"1회위험": math.floor(risk_budget / per_share_risk) if per_share_risk > 0 else 0,
+            "종목비중": math.floor(equity_local * r["max_position_pct"] / 100 / entry)}
+    room = ctx.get("room")
+    if room is not None:
+        caps["현금여유"] = math.floor(room["exposure_room_krw"] / fx / entry)
+        caps["위험여유"] = math.floor(room["heat_room_krw"] / fx / per_share_risk) if per_share_risk > 0 else 0
+    binding = min(caps, key=caps.get)
+    qty = max(0, caps[binding])
     if qty < 1:
-        why.append("계산된 수량 0주(손절폭 대비 계좌 리스크 예산 부족)")
+        why.append(f"계산된 수량 0주 — '{binding}' 한도에 걸림 " + ", ".join(f"{k} {v}주" for k, v in caps.items()))
+    min_pos = pol.get("min_position_pct")
+    if qty >= 1 and min_pos and binding in ("현금여유", "위험여유") and qty * entry < equity_local * min_pos / 100:
+        why.append(f"현금·위험 한도 때문에 포지션이 계좌의 {qty * entry / equity_local * 100:.1f}%로 너무 작음"
+                   f"(최소 {min_pos}%) → 진입 안 함")
 
     if why:
         return False, why, None
@@ -84,6 +102,8 @@ def check_entry(d: Dict, ind: Dict, item: Dict, cfg: Dict, ctx: Dict) -> Tuple[b
         "qty": qty, "risk_local": round(qty * per_share_risk, 2),
         "position_value_local": round(qty * entry, 2), "rr": round(rr, 2),
         "time_stop_days": int(d.get("time_stop_days") or cfg["risk"]["default_time_stop_days"]),
+        "sizing": {"caps": caps, "binding": binding, "risk_mult": pol.get("risk_mult", 1.0),
+                   "regime": pol.get("applied", "")},
         "currency": "USD" if market == "us" else "KRW",
     }
     return True, [], plan

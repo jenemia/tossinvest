@@ -12,7 +12,7 @@ from __future__ import annotations
 
 from typing import Dict, List, Optional
 
-from . import data, indicators, llm, risk, rules
+from . import data, indicators, llm, portfolio, regime, risk, rules
 from .brokers import Broker
 from .journal import Journal
 
@@ -35,6 +35,15 @@ class Engine:
             except Exception as e:  # noqa: BLE001
                 self._index[market] = {"error": str(e)}
         return self._index[market]
+
+    def cash_state(self, market: str, cfg: Dict) -> Dict:
+        """현재 포트폴리오 상태와 이 시장 국면의 현금 정책."""
+        reg, reg_desc = regime.classify(self.index(market))
+        snap = portfolio.snapshot(self.j, self.broker.name, cfg["account_equity_krw"], self.fx())
+        st = portfolio.streak(self.j, self.broker.name, cfg["cash"]["losing_streak"]["window"], cfg["cash"]["losing_streak"].get("reset_on", ""))
+        pol = portfolio.policy(cfg, reg, st)
+        return {"snap": snap, "policy": pol, "room": portfolio.room(snap, pol),
+                "text": f"{portfolio.describe(snap, pol)}\n- 국면 근거: {reg_desc}"}
 
     def fx(self) -> float:
         if self._fx is None:
@@ -107,6 +116,7 @@ class Engine:
             "notes": it.get("notes", "없음"),
             "rules": rl["text"],
             "lessons": self._lessons_text(sym),
+            "portfolio": self.cash_state(it["market"], cfg)["text"],
         }
         d = llm.decide(values, cfg["llm"].get("model", ""), cfg["llm"]["timeout_sec"])
         if pos is not None:
@@ -117,9 +127,10 @@ class Engine:
     # ------------------------------------------------------------ 신규 진입
     def _enter(self, d: Dict, base: Dict, ind: Dict, it: Dict, cfg: Dict, as_of: str) -> None:
         sym, mode = it["symbol"], self.broker.name
+        cs = self.cash_state(it["market"], cfg)  # 같은 실행에서 앞 종목이 진입했을 수 있어 매번 다시 계산
         ctx = {"equity_krw": cfg["account_equity_krw"], "fx_usdkrw": self.fx(),
                "open_positions": len(self.j.active(mode)), "entries_today": self.j.entries_on(as_of, mode),
-               "holding": False}
+               "holding": False, "cash_policy": cs["policy"], "room": cs["room"], "snapshot": cs["snap"]}
         ok, reasons, plan = risk.check_entry(d, ind, it, cfg, ctx)
         action = d.get("action")
         if action != "BUY":
@@ -133,10 +144,14 @@ class Engine:
             return
         did = self.j.log_decision(**base, source="llm", d=d, final_action="BUY")
         res = self.broker.place_entry(plan, did, as_of)
-        self.j.set_decision_result(did, "BUY" if res.ok else "FAILED", res.message, res.position_id)
+        sz = plan["sizing"]
+        sizing = (f"수량 {plan['qty']}주 = '{sz['binding']}' 한도 ({', '.join(f'{k} {v}주' for k, v in sz['caps'].items())}, "
+                  f"국면 {sz['regime']} 위험배수 ×{sz['risk_mult']}) · 진입 전 현금 {cs['snap']['cash_pct']:.1f}%")
+        self.j.set_decision_result(did, "BUY" if res.ok else "FAILED", f"{res.message} | {sizing}", res.position_id)
         self.log(f"- {sym}: BUY {plan['entry_type']} {plan['qty']}주 @ {plan['price']} 손절 {plan['stop']} "
                  f"목표 {plan['target']} R:R {plan['rr']} → {res.message}")
         self.log(f"    근거: {_short(d.get('thesis'), 200)}")
+        self.log(f"    수량: {sizing}")
 
     # ------------------------------------------------------------ 보유 관리
     def _manage(self, pos, d: Dict, base: Dict, ind: Dict, it: Dict, as_of: str) -> None:

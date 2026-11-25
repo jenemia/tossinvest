@@ -90,6 +90,43 @@
     "max_per_industry": 2,
     "keep_top": 15,
     "send_to_llm": 5,
+    "send_to_llm_neutral": 3,
     "send_to_llm_weak": 2
+  },
+  "cash": {
+    "_doc": "docs/cash_policy.md",
+    "regimes": {
+      "강세": {
+        "min_cash_pct": 20,
+        "max_heat_pct": 6,
+        "risk_mult": 1.0,
+        "max_new_entries_per_day": 2,
+        "min_position_pct": 3,
+        "max_at_risk_positions": 5
+      },
+      "중립": {
+        "min_cash_pct": 50,
+        "max_heat_pct": 4,
+        "risk_mult": 0.75,
+        "max_new_entries_per_day": 1,
+        "min_position_pct": 3,
+        "max_at_risk_positions": 3
+      },
+      "약세": {
+        "min_cash_pct": 80,
+        "max_heat_pct": 2,
+        "risk_mult": 0.5,
+        "max_new_entries_per_day": 1,
+        "min_position_pct": 3,
+        "max_at_risk_positions": 1
+      }
+    },
+    "losing_streak": {
+      "window": 10,
+      "min_trades": 5,
+      "sum_r_le": -4,
+      "halt_consecutive_losses": 5,
+      "reset_on": ""
+    }
   }
 }

@@ -25,6 +25,19 @@ watchlist → data → indicators → Engine ──┼─→ llm (prompts/swing_
 
 판단 대상 = 관심종목(`watchlist`) + 최근 발굴 후보 + 보유·대기 종목(후보에서 빠져도 관리는 계속).
 
+## 0-1. 현금 비중
+
+시장 국면(지수 vs 50·200일선)에 따라 최소 현금 비중을 코드가 강제한다. 근거와 수치는 **[docs/cash_policy.md](docs/cash_policy.md)**, 설정은 `config.json` → `cash`.
+
+| 국면 | 최소 현금 | 최대 열린 위험 | 1회 위험 | 하루 진입 | 위험 남은 포지션 |
+|---|---|---|---|---|---|
+| 강세 | 20% | 6% | ×1.0 | 2 | 5 |
+| 중립 | 50% | 4% | ×0.75 | 1 | 3 |
+| 약세 | 80% | 2% | ×0.5 | 1 | 1 |
+
+수량은 1회 위험·종목 비중·현금 여유·위험 여유 중 가장 작은 값이다. 최근 10건 -4R 이하면 한 단계 보수적으로, 5연속 손실이면 신규 진입을 멈춘다(`cash.losing_streak.reset_on`으로 해제).
+Claude는 프롬프트의 "포트폴리오 상태"를 보고 남은 실탄을 쓸 만한 자리인지 판단하고, 복기는 현금 규율을 평가한다. `status`에 현재 현금·위험 상태가 나온다.
+
 ## 1. 모의 ↔ 실거래 전환 (브로커 공급자)
 
 `Engine`은 `Broker` 인터페이스(`sync`, `place_entry`, `close_position`, `update_stop`)만 안다. 모드를 바꿔도 판단·리스크·기록 코드는 그대로이고, `config.json`의 `"mode"` 하나만 바꾸면 된다.
@@ -107,7 +120,7 @@ python3 -m swingbot daily  --market us          # discover + run + review
 python3 -m swingbot status                      # 보유·대기·성과·최근 복기
 python3 -m swingbot history SYMBOL
 python3 -m swingbot rules-new SYMBOL
-python3 -m unittest discover -s tests -v        # 오프라인 테스트 15개(모의·가짜 실거래·지침·복기·발굴)
+python3 -m unittest discover -s tests -v        # 오프라인 테스트 26개(모의·가짜 실거래·지침·복기·발굴·현금)
 ```
 
 비용: LLM 판단은 후보 종목당 약 $0.1(20초 정도), 복기는 시장별 하루 1회에 약 $0.1~0.2. 추세 점수가 낮은 종목은 LLM을 부르지 않는다.
