@@ -1,0 +1,25 @@
+{
+  "_doc": "가치투자(불곰식 3단계) 설정. docs/value_strategy.md 참고. strategy 에서 빠진 키는 valuebot/strategy.py DEFAULTS 를 쓴다",
+  "account_equity_krw": 10000000,
+  "index": "^KS11",
+  "llm": {"model": "", "timeout_sec": 300},
+  "strategy": {
+    "universe": {"KOSPI": 500, "KOSDAQ": 700},
+    "max_debt_ratio": 100,
+    "min_op_growth_pct": 0,
+    "max_fd_per": 10,
+    "max_ni_to_op": 1.5,
+    "assumed_dilution_pct": 10,
+    "fair_per": 15,
+    "min_mcap_eok": 300,
+    "min_avg_value_20d": 300000000,
+    "max_ret_3m_pct": 40,
+    "max_ext_sma200_pct": 40,
+    "max_positions": 10,
+    "tranches": 4,
+    "tranche_gap_days": 90,
+    "target_return_pct": 50,
+    "max_hold_days": 1095,
+    "keep_top": 20
+  }
+}

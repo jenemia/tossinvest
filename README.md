@@ -72,3 +72,19 @@ brew upgrade tossctl                                 # CLI 업데이트
 ## 6. 스윙매매 자동화
 
 `swing/` — 일봉 지표 + Claude 판단 프롬프트 + 리스크 게이트 + tossctl 주문. 기본은 모의(paper) 모드. 자세한 내용은 [swing/README.md](swing/README.md).
+
+## 6. 투자 방법론 선택 (`invest.py`)
+
+스윙매매와 가치투자는 별도 패키지다(코드·설정·데이터를 공유하지 않음). 고른 쪽의 코드만 실행된다.
+
+| 방법론 | 폴더 | 보유 기간 | 판단 방식 |
+|---|---|---|---|
+| `swing` | [swing/](swing/README.md) (swingbot) | 3~20 거래일 | 추세·셋업 발굴 → Claude 판단 → 손절·리스크 게이트 → 모의/실거래 |
+| `value` | [value/](value/README.md) (valuebot) | 1~3년 | 불곰식 3단계: 부채비율·이익 성장·FD PER → 조사·IR 질문 → 1년 분할매수 |
+
+```bash
+python3 invest.py                          # 방법론별 명령 목록
+python3 invest.py swing daily --market kr
+python3 invest.py value screen
+python3 invest.py value analyze --top 3
+```
