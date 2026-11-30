@@ -49,11 +49,11 @@ footer { color: var(--muted); font-size: 12px; text-align: center; margin: 8px 0
 
 /* ── 주식분석 ── */
 .primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; padding: 7px 16px; }
-#an-form { display: grid; gap: 8px; }
+.stock-form { display: grid; gap: 8px; }
 .search-box { position: relative; }
-#an-form input, #an-form textarea { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
-#an-form input { font-size: 15px; }
-#an-form textarea { resize: vertical; }
+.stock-form input, .stock-form textarea, #cs-follow textarea { width: 100%; font: inherit; color: var(--fg); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 9px 11px; }
+.stock-form input { font-size: 15px; }
+.stock-form textarea { resize: vertical; }
 .form-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
 .suggest { position: absolute; z-index: 5; left: 0; right: 0; top: calc(100% + 4px); margin: 0; padding: 4px; list-style: none;
   background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 6px 20px rgba(0,0,0,.12); }
@@ -119,3 +119,16 @@ button.danger { color: var(--up); }
 .report table.md.fixed { table-layout: fixed; min-width: 640px; }
 .report table.md.fixed td:first-child, .report table.md.fixed th:first-child { overflow-wrap: anywhere; }
 .report table.md td:first-child { font-weight: 500; }
+
+/* ── 종목 상담 ── */
+.cs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.cs-head .rb-name { font-size: 18px; }
+.cs-agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 8px; margin: 12px 0 16px; }
+.cs-agent { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.cs-agent header { margin: 0 0 6px; flex-wrap: nowrap; gap: 6px; }
+.cs-agent header small { display: block; color: var(--muted); font-size: 11px; }
+.cs-turn { margin: 14px 0; }
+.cs-turn.user { background: var(--bg); border-radius: 10px; padding: 9px 12px; white-space: pre-wrap; overflow-wrap: anywhere; margin-left: 48px; }
+.cs-turn.assistant .report > :first-child { margin-top: 0; border-top: 0; padding-top: 0; }
+#cs-follow { border-top: 1px solid var(--line); padding-top: 12px; display: grid; gap: 8px; }
+#cs-follow textarea { resize: vertical; }

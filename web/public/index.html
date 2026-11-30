@@ -12,6 +12,7 @@
   <nav class="tabs" role="tablist">
     <a href="#home" data-tab="home" role="tab">홈</a>
     <a href="#analysis" data-tab="analysis" role="tab">주식분석</a>
+    <a href="#consult" data-tab="consult" role="tab">종목 상담</a>
   </nav>
   <div class="meta" data-only="home"><span id="updated">불러오는 중…</span> <button id="refresh" type="button">새로고침</button></div>
 </header>
@@ -52,7 +53,7 @@
 <main id="view-analysis" data-view="analysis" hidden>
   <section class="panel">
     <h2>종목 분석 리포트</h2>
-    <form id="an-form" autocomplete="off">
+    <form id="an-form" class="stock-form" autocomplete="off">
       <div class="search-box">
         <input id="an-query" type="search" placeholder="한국·미국 종목명 또는 티커 (예: 삼성전자, 005930, AAPL, 엔비디아)" maxlength="60" required>
         <ul id="an-suggest" class="suggest" hidden></ul>
@@ -78,8 +79,42 @@
   </div>
 </main>
 
+<main id="view-consult" data-view="consult" hidden>
+  <section class="panel">
+    <h2>종목 상담</h2>
+    <form id="cs-form" class="stock-form" autocomplete="off">
+      <div class="search-box">
+        <input id="cs-query" type="search" placeholder="상담할 종목명 또는 티커 (예: 삼성전자, AAPL)" maxlength="60" required>
+        <ul id="cs-suggest" class="suggest" hidden></ul>
+      </div>
+      <div id="cs-picked" class="picked" hidden></div>
+      <textarea id="cs-question" rows="2" maxlength="2000" placeholder="무엇이 궁금한가요? (선택) — 예: 평단 8만원에 보유 중인데 더 사도 될까요?"></textarea>
+      <div class="form-row">
+        <span class="sub">버핏·그레이엄·멍거·린치·드러켄밀러 방식의 AI 위원 5명이 네이버 금융·야후 파이낸스 데이터로 각자 판단한 뒤 답합니다(<a href="https://github.com/virattt/ai-hedge-fund" target="_blank" rel="noopener noreferrer">ai-hedge-fund</a> 구조). 보통 1~3분 걸립니다.</span>
+        <button type="submit" class="primary">상담 시작</button>
+      </div>
+      <div id="cs-msg" class="sub"></div>
+    </form>
+  </section>
+
+  <div class="an-layout">
+    <aside class="panel an-list">
+      <h2>상담 목록</h2>
+      <div id="cs-list" class="list"></div>
+    </aside>
+    <section class="panel an-view">
+      <div id="cs-view"><div class="empty">왼쪽 목록에서 상담을 고르거나 새로 시작하세요.</div></div>
+      <form id="cs-follow" hidden>
+        <textarea id="cs-follow-input" rows="2" maxlength="2000" placeholder="이어서 질문하기 (⌘+Enter 로 보내기)" required></textarea>
+        <div class="form-row"><span id="cs-follow-msg" class="sub"></span><button type="submit" class="primary">보내기</button></div>
+      </form>
+    </section>
+  </div>
+</main>
+
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
 <script src="./app.js"></script>
 <script src="./analysis.js"></script>
+<script src="./consult.js"></script>
 </body>
 </html>

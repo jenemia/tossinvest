@@ -48,6 +48,8 @@ tossctl skill install                # tossctl 스킬 설치
 - **토스를 거치지 않는다**(로그인 불필요). 한국·미국 종목을 검색하고 궁금한 점을 적으면 기관 리서치 노트 형식의 리포트를 만든다.
 - 검색 자동완성: 네이버 금융 자동완성(`ac.stock.naver.com`, 한글 이름으로 미국 종목도 찾음) + 야후 파이낸스 검색으로 보강.
 - 참고 데이터(서버가 수집해 프롬프트에 첨부): 네이버 금융 지표·컨센서스 목표가·동종 업종 비교·연간/분기 실적(`m.stock.naver.com`, 미국은 `api.stock.naver.com`), 야후 파이낸스 현재가·52주 범위·5년 분기말 종가(`query1.finance.yahoo.com/v8/finance/chart`). 비공식 API라 구조가 바뀌면 해당 항목만 빠지고 리포트는 계속 만들어진다.
+- 미국 종목의 부채비율·D/E·유동비율·현금·FCF(연간·분기, FCF 수익률·성장률)는 야후 파이낸스 재무 시계열(`query1.finance.yahoo.com/ws/fundamentals-timeseries`)에서 가져와 `web/usfinance.mjs`가 계산한다. 종목 상담 탭도 같이 쓴다. 부채비율은 총부채/자기자본, D/E는 총차입금/자기자본이다. 자본잠식이면 비율 대신 표시만 하고, 재무 통화가 시가총액 통화와 다르면(일부 ADR) FCF 수익률을 계산하지 않는다. 은행·보험은 유동비율이 없다. 2026-11-30에 AAPL의 FY2026 수치를 SEC XBRL 원자료와 대조해 일치를 확인했다.
+- Claude Code에서는 프로젝트 스킬 `us-stock-financials`(`.claude/skills/`)가 같은 코드를 실행한다: `node web/usfinance.mjs AAPL`.
 - 서버가 `claude -p`를 웹 검색·웹 읽기 도구만 허용해 실행한다(파일 수정·셸 불가). 빠진 항목은 구글 검색·DART·SEC 공시·IR 자료에서 직접 찾는다.
 - **도표**: [diagram-design](https://github.com/cathrynlavery/diagram-design) 스킬 규칙으로 SVG 도표 4~6개(매출 구성, 마진 추이, 현금흐름 워터폴, 밸류에이션 비교, 목표주가 범위 등)를 본문에 넣는다.
   - 스킬 사본: `vendor/diagram-design` (git clone). 리포트를 만들 때 하루 한 번 `git pull --ff-only`로 자동 업데이트한다.
@@ -57,6 +59,19 @@ tossctl skill install                # tossctl 스킬 설치
 - 리포트 화면의 **HTML 다운로드**(도표 포함 단일 파일, 오프라인 열람 가능)와 **삭제** 버튼.
 - 모델: Sonnet (`REPORT_MODEL=sonnet`, launchd plist에 설정). claude.ai 구독 로그인으로 실행되어 별도 과금은 없고 구독 사용 한도에서 차감된다. 리포트에 남는 `cost`는 API 정가 환산 추정치다. 동시 2건까지. 결과는 `web/reports/<id>.json`에 저장된다.
 - 환경변수: `REPORT_MODEL`(기본: claude 기본 모델), `REPORT_TIMEOUT_MIN`(기본 20), `CLAUDE`(CLI 경로), `DIAGRAM_SKILL`(스킬 경로).
+
+## 종목 상담 탭
+
+대시보드의 **종목 상담**(`#consult`). 종목을 고르고 질문하면 AI 투자 위원회가 답하고, 이어서 추가 질문을 할 수 있다. 토스 로그인은 필요 없다.
+
+- 구조는 [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund)(MIT, 교육용 프로젝트)를 따른다. 코드는 `web/consult.mjs`.
+  - 위원 5명(버핏·그레이엄·멍거·린치·드러켄밀러)의 시스템 프롬프트는 `vendor/ai-hedge-fund/hedge_fund/signals/*.py`에서 **텍스트로만 읽는다**. 파이썬 코드는 실행하지 않고, 원본이 요구하는 API 키도 필요 없다.
+  - 위원마다 따로 호출해 서로의 의견을 보지 않는다. 도구 없이 주어진 데이터만 보며, 호출·응답 해석에 실패하면 기권이다.
+  - 합의 점수는 코드가 계산한다: 강세 +1·중립 0·약세 -1 × 확신도의 평균(기권 제외). 화면의 강세/약세 표시 기준 ±0.25는 이 프로젝트에서 정한 값이다.
+  - 의장 claude가 질문에 답한다. 이 단계에서만 웹 검색·웹 읽기를 쓴다(파일·셸 불가). 위원 의견은 상담 시작 때 한 번 만들고 추가 질문에는 다시 만들지 않는다. 최신 의견이 필요하면 새 상담을 시작한다.
+- 원본과 다른 점: 데이터는 financialdatasets.ai 대신 주식분석 탭과 같은 네이버 금융·야후 파이낸스를 쓴다. 기간 수가 적다(연간 최대 4개, 분기 최대 5개). 퀀트 모델(PEAD), 포트폴리오 구성, 리스크 한도, 모의매매·백테스트는 옮기지 않았다.
+- 설치: `git clone https://github.com/virattt/ai-hedge-fund vendor/ai-hedge-fund` (확인한 커밋 `5c553b5`). 외부 프롬프트가 그대로 실행에 쓰이므로 자동 업데이트하지 않는다. 갱신할 때는 `signals/` 변경 내용을 확인한 뒤 pull 한다.
+- 상담 1건에 claude를 6번 부른다(추가 질문은 1번). 동시 2건까지, `REPORT_MODEL` 설정을 같이 쓴다. 결과는 `web/consults/<id>.json`. 환경변수 `PERSONA_DIR`(기본: 위 signals 폴더).
 
 ## 운영
 

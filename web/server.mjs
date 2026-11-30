@@ -1,5 +1,6 @@
 // 토스증권 조회 전용 웹 서비스. tossctl 을 읽기 명령만 화이트리스트로 호출한다.
 // 주문·변경 명령은 절대 호출하지 않는다(대시보드에서 실거래 불가).
+// 종목 상담은 ai-hedge-fund 투자자 에이전트 구조(consult.mjs) → consults/ 에 저장.
 // 주식분석은 토스를 거치지 않는다: 네이버 금융·야후 파이낸스 데이터 + claude CLI(웹 검색만 허용) → reports/ 에 저장.
 import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
@@ -7,6 +8,8 @@ import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createConsultService } from './consult.mjs';
+import { timeseriesUrl, usBalanceSheet } from './usfinance.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4210);
@@ -16,10 +19,13 @@ const REPORT_MODEL = process.env.REPORT_MODEL || ''; // 비우면 claude 기본 
 const REPORT_TIMEOUT_MS = Number(process.env.REPORT_TIMEOUT_MIN || 20) * 60_000;
 // 리포트 도표 규칙: github.com/cathrynlavery/diagram-design 스킬(vendor 에 clone). 리포트 작성 claude 는 이 폴더만 Read 가능.
 const DIAGRAM_SKILL = process.env.DIAGRAM_SKILL || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../vendor/diagram-design/skills/diagram-design');
+// 종목 상담의 투자자 페르소나: github.com/virattt/ai-hedge-fund (vendor 에 clone, 프롬프트 텍스트만 읽음. 자동 업데이트하지 않는다)
+const PERSONA_DIR = process.env.PERSONA_DIR || path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../vendor/ai-hedge-fund/hedge_fund/signals');
 const MAX_RUNNING = 2;
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const REPORT_DIR = path.join(ROOT, 'reports');
+const CONSULT_DIR = path.join(ROOT, 'consults');
 
 // id → [tossctl 인자, 캐시 초]
 const QUERIES = {
@@ -149,16 +155,21 @@ async function marketContext(input) {
   } else {
     const rc = p.reuters || (await searchStocks(p.symbol)).data?.results?.find((x) => x.symbol === p.symbol && x.reuters)?.reuters;
     if (rc) {
-      const [basic, integ, annual] = await Promise.all([
+      const [basic, integ, annual, quarter] = await Promise.all([
         getJSON(`https://api.stock.naver.com/stock/${rc}/basic`),
         getJSON(`https://api.stock.naver.com/stock/${rc}/integration`),
         getJSON(`https://api.stock.naver.com/stock/${rc}/finance/annual`),
+        getJSON(`https://api.stock.naver.com/stock/${rc}/finance/quarter`),
       ]);
       if (basic) parts.push(`### 네이버 금융 지표 (${basic.stockName} / ${basic.stockNameEng})\n현재가: ${basic.closePrice} ${basic.currencyType?.code || ''} (${basic.localTradedAt || ''}), ${infoList(basic.stockItemTotalInfos)}`);
       if (integ?.consensusInfo) parts.push(`### 애널리스트 컨센서스 (recommMean 1=강력매도~5=강력매수)\n${clip(integ.consensusInfo, 800)}`);
       if (integ?.industryCompareInfo) parts.push(`### 동종 업종 비교\n${clip(integ.industryCompareInfo, 3000)}`);
       if (annual) parts.push(`### 연간 실적 (네이버 금융)\n${financeTable(annual)}`);
+      if (quarter) parts.push(`### 분기 실적 (네이버 금융)\n${financeTable(quarter)}`);
     }
+    // 네이버 해외 종목에는 부채비율·유동비율·FCF 가 없다
+    const balance = usBalanceSheet(await getJSON(timeseriesUrl(p.symbol)));
+    if (balance) parts.push(balance);
   }
   const ysym = isKR(p) ? `${p.symbol}.${/KOSDAQ/i.test(p.market || '') ? 'KQ' : 'KS'}` : p.symbol;
   const ch = (await getJSON(`https://query1.finance.yahoo.com/v8/finance/chart/${encodeURIComponent(ysym)}?range=5y&interval=3mo`))?.chart?.result?.[0];
@@ -235,14 +246,16 @@ function parseReport(text) {
   return { summary, body };
 }
 
-function runClaude(prompt) {
+// tools: 쓸 수 있는 내장 도구(빈 배열이면 도구 없음). allowed: 허용 규칙(기본은 tools 그대로).
+function runClaude(prompt, { tools = [], allowed = tools, addDir, system, cwd = REPORT_DIR } = {}) {
   return new Promise((resolve) => {
     const args = ['-p', prompt, '--output-format', 'json', '--no-session-persistence',
-      '--tools', 'WebSearch,WebFetch,Read', '--allowedTools', 'WebSearch', 'WebFetch', `Read(/${DIAGRAM_SKILL}/**)`,
-      '--add-dir', DIAGRAM_SKILL,
-      '--setting-sources', '', '--strict-mcp-config'];
+      '--tools', tools.join(','), '--setting-sources', '', '--strict-mcp-config'];
+    if (allowed.length) args.push('--allowedTools', ...allowed);
+    if (addDir) args.push('--add-dir', addDir);
+    if (system) args.push('--system-prompt', system);
     if (REPORT_MODEL) args.push('--model', REPORT_MODEL);
-    const child = spawn(CLAUDE, args, { cwd: REPORT_DIR, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
+    const child = spawn(CLAUDE, args, { cwd, env: process.env, stdio: ['ignore', 'pipe', 'pipe'] });
     let out = '', err = '';
     child.stdout.on('data', (d) => { out += d; });
     child.stderr.on('data', (d) => { err += d; });
@@ -251,7 +264,7 @@ function runClaude(prompt) {
       clearTimeout(timer);
       try {
         const j = JSON.parse(out);
-        if (j.is_error || !j.result) return resolve({ ok: false, error: j.result || j.subtype || '리포트 생성 실패' });
+        if (j.is_error || !j.result) return resolve({ ok: false, error: j.result || j.subtype || '응답 생성 실패' });
         return resolve({ ok: true, text: j.result, cost: j.total_cost_usd });
       } catch {
         resolve({ ok: false, error: signal ? '시간 초과로 중단했습니다' : (err || out || `claude 종료 코드 ${code}`).split('\n')[0] });
@@ -288,7 +301,9 @@ async function createReport(input) {
       const [ctx] = await Promise.all([marketContext(input), updateDiagramSkill()]);
       if (ctx.pick) report.resolved = ctx.pick;
       report.dataSources = ctx.text ? [...new Set(ctx.text.match(/네이버 금융|야후 파이낸스/g))] : [];
-      const r = await runClaude(buildPrompt({ ...input, ...(ctx.pick && !input.symbol ? { symbol: ctx.pick.symbol, name: ctx.pick.name, market: ctx.pick.market } : {}) }, ctx.text));
+      const r = await runClaude(buildPrompt({ ...input, ...(ctx.pick && !input.symbol ? { symbol: ctx.pick.symbol, name: ctx.pick.name, market: ctx.pick.market } : {}) }, ctx.text), {
+        tools: ['WebSearch', 'WebFetch', 'Read'], allowed: ['WebSearch', 'WebFetch', `Read(/${DIAGRAM_SKILL}/**)`], addDir: DIAGRAM_SKILL,
+      });
       if (r.ok) Object.assign(report, { status: 'done', ...parseReport(r.text), cost: r.cost });
       else Object.assign(report, { status: 'error', error: r.error });
     } catch (e) {
@@ -326,6 +341,30 @@ function readBody(req, limit = 8192) {
 }
 
 const str = (v, n) => (typeof v === 'string' ? v.trim().slice(0, n) : '');
+const stockInput = (b) => ({ query: str(b.query, 60), symbol: str(b.symbol, 20), name: str(b.name, 60), market: str(b.market, 30), nation: str(b.nation, 3), reuters: str(b.reuters, 20) });
+
+// ───────── 종목 상담 (consult.mjs) ─────────
+const consults = createConsultService({
+  dir: CONSULT_DIR, personaDir: PERSONA_DIR, marketContext,
+  runClaude: (prompt, opts) => runClaude(prompt, { ...opts, cwd: CONSULT_DIR }),
+});
+
+// POST /api/consults, POST /api/consults/:id/messages, GET·DELETE /api/consults[/:id]
+async function handleConsults(req, res, id, isMessage) {
+  const send = ({ code, body }) => json(res, code, body);
+  if (req.method === 'POST' && (!id || isMessage)) {
+    let b;
+    try { b = await readBody(req, 16384); } catch { return json(res, 400, { ok: false, error: '잘못된 요청' }); }
+    const question = str(b.question, 2000);
+    if (isMessage) return question ? send(await consults.ask(id, question)) : json(res, 400, { ok: false, error: '질문을 입력하세요' });
+    const input = stockInput(b);
+    if (!input.query && !input.symbol) return json(res, 400, { ok: false, error: '종목을 입력하세요' });
+    return send(await consults.create(input, question || '지금 이 종목을 어떻게 보나요?'));
+  }
+  if (req.method === 'GET' && !isMessage) return send(await (id ? consults.get(id) : consults.list()));
+  if (req.method === 'DELETE' && id && !isMessage) return send(await consults.remove(id));
+  res.writeHead(405).end();
+}
 
 // ───────── HTTP ─────────
 
@@ -335,10 +374,13 @@ const json = (res, code, v) => res.writeHead(code, { 'content-type': 'applicatio
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
 
+  const cm = url.pathname.match(/^\/api\/consults(?:\/([\w-]+)(\/messages)?)?$/);
+  if (cm) return handleConsults(req, res, cm[1], Boolean(cm[2]));
+
   if (url.pathname === '/api/reports' && req.method === 'POST') {
     let b;
     try { b = await readBody(req); } catch { return json(res, 400, { ok: false, error: '잘못된 요청' }); }
-    const input = { query: str(b.query, 60), symbol: str(b.symbol, 20), name: str(b.name, 60), market: str(b.market, 30), nation: str(b.nation, 3), reuters: str(b.reuters, 20), notes: str(b.notes, 2000) };
+    const input = { ...stockInput(b), notes: str(b.notes, 2000) };
     if (!input.query && !input.symbol) return json(res, 400, { ok: false, error: '종목을 입력하세요' });
     if (running >= MAX_RUNNING) return json(res, 429, { ok: false, error: `이미 ${running}개 리포트를 만드는 중입니다. 끝난 뒤 다시 시도하세요.` });
     const r = await createReport(input);
@@ -393,5 +435,7 @@ await mkdir(REPORT_DIR, { recursive: true });
 for (const r of await Promise.all((await readdir(REPORT_DIR)).filter((f) => f.endsWith('.json')).map((f) => loadReport(f.slice(0, -5))))) {
   if (r?.status === 'running') { r.status = 'error'; r.error = '서버 재시작으로 중단되었습니다'; await saveReport(r); }
 }
+
+await consults.init();
 
 server.listen(PORT, HOST, () => console.log(`tossinvest web: http://${HOST}:${PORT}/`));

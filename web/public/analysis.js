@@ -1,7 +1,10 @@
-// 탭 전환 + 주식분석(리포트) 화면. app.js 의 $, esc, num 을 같이 쓴다.
+// 탭 전환 + 주식분석(리포트) 화면. app.js 의 $, esc, num 을 같이 쓴다. 마크다운·검색 자동완성은 consult.js 도 쓴다.
 
 // ───────── 탭 ─────────
-function currentTab() { return location.hash === '#analysis' || location.hash.startsWith('#analysis/') ? 'analysis' : 'home'; }
+function currentTab() {
+  const tab = location.hash.slice(1).split('/')[0];
+  return ['analysis', 'consult'].includes(tab) ? tab : 'home';
+}
 function showTab() {
   const tab = currentTab();
   document.querySelectorAll('[data-view]').forEach((el) => { el.hidden = el.dataset.view !== tab; });
@@ -12,6 +15,7 @@ function showTab() {
     const id = location.hash.split('/')[1];
     if (id) openReport(id);
   }
+  if (tab === 'consult') showConsult(location.hash.split('/')[1]);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -115,48 +119,56 @@ function markdown(md) {
 }
 
 // ───────── 검색 자동완성 ─────────
-let picked = null; // {symbol, name, market}
-let suggestTimer, suggestSeq = 0;
-const qInput = $('#an-query');
+// #<prefix>-query / -suggest / -picked 요소에 연결한다. 돌려주는 객체로 고른 종목을 읽고 지운다.
+function stockSearch(prefix) {
+  const input = $(`#${prefix}-query`), box = $(`#${prefix}-suggest`), label = $(`#${prefix}-picked`);
+  let picked = null; // {symbol, name, market, nation, reuters}
+  let timer, latest = 0;
 
-function setPicked(p) {
-  picked = p;
-  const el = $('#an-picked');
-  el.hidden = !p;
-  if (p) el.innerHTML = `선택: <b>${esc(p.name)}</b> <small>${esc(p.symbol)} · ${esc(p.market || '')}</small> <button type="button" class="link" id="an-unpick">취소</button>`;
+  function setPicked(p) {
+    picked = p;
+    label.hidden = !p;
+    if (p) label.innerHTML = `선택: <b>${esc(p.name)}</b> <small>${esc(p.symbol)} · ${esc(p.market || '')}</small> <button type="button" class="link" data-unpick>취소</button>`;
+  }
+  label.addEventListener('click', (e) => { if (e.target.closest('[data-unpick]')) setPicked(null); });
+
+  input.addEventListener('input', () => {
+    setPicked(null);
+    clearTimeout(timer);
+    const q = input.value.trim();
+    if (!q) { box.hidden = true; return; }
+    timer = setTimeout(async () => {
+      const seq = ++latest;
+      let r;
+      try { r = await (await fetch(`./api/search?q=${encodeURIComponent(q)}`)).json(); } catch { r = { ok: false }; }
+      if (seq !== latest) return;
+      const hits = (r.ok ? r.data?.results || [] : []).slice(0, 10);
+      if (!hits.length) {
+        box.innerHTML = `<li class="hint">${r.ok ? '검색 결과가 없습니다.' : esc(r.error || '검색에 실패했습니다.')} 입력한 이름 그대로 분석할 수 있습니다.</li>`;
+      } else {
+        const flag = (n) => (n === 'KOR' ? '🇰🇷' : n === 'USA' ? '🇺🇸' : '');
+        box.innerHTML = hits.map((h, k) => `<li data-k="${k}">${flag(h.nation)} <b>${esc(h.name)}</b> <small>${esc(h.symbol)} · ${esc(h.market || '')}</small><small class="src">${esc(h.source || '')}</small></li>`).join('');
+        box.onclick = (e) => {
+          const li = e.target.closest('li[data-k]');
+          if (!li) return;
+          const h = hits[li.dataset.k];
+          setPicked({ symbol: h.symbol, name: h.name, market: h.market, nation: h.nation, reuters: h.reuters });
+          input.value = h.name;
+          box.hidden = true;
+        };
+      }
+      box.hidden = false;
+    }, 250);
+  });
+  document.addEventListener('click', (e) => { if (!input.parentElement.contains(e.target)) box.hidden = true; });
+
+  return {
+    input,
+    body: () => ({ query: input.value.trim(), ...(picked || {}) }),
+    clear: () => { input.value = ''; setPicked(null); },
+  };
 }
-$('#an-picked').addEventListener('click', (e) => { if (e.target.id === 'an-unpick') setPicked(null); });
-
-qInput.addEventListener('input', () => {
-  setPicked(null);
-  clearTimeout(suggestTimer);
-  const q = qInput.value.trim();
-  if (!q) { $('#an-suggest').hidden = true; return; }
-  suggestTimer = setTimeout(async () => {
-    const seq = ++suggestSeq;
-    let r;
-    try { r = await (await fetch(`./api/search?q=${encodeURIComponent(q)}`)).json(); } catch { r = { ok: false }; }
-    if (seq !== suggestSeq) return;
-    const box = $('#an-suggest');
-    const hits = (r.ok ? r.data?.results || [] : []).slice(0, 10);
-    if (!hits.length) {
-      box.innerHTML = `<li class="hint">${r.ok ? '검색 결과가 없습니다.' : esc(r.error || '검색에 실패했습니다.')} 입력한 이름 그대로 분석할 수 있습니다.</li>`;
-    } else {
-      const flag = (n) => (n === 'KOR' ? '🇰🇷' : n === 'USA' ? '🇺🇸' : '');
-      box.innerHTML = hits.map((h, k) => `<li data-k="${k}">${flag(h.nation)} <b>${esc(h.name)}</b> <small>${esc(h.symbol)} · ${esc(h.market || '')}</small><small class="src">${esc(h.source || '')}</small></li>`).join('');
-      box.onclick = (e) => {
-        const li = e.target.closest('li[data-k]');
-        if (!li) return;
-        const h = hits[li.dataset.k];
-        setPicked({ symbol: h.symbol, name: h.name, market: h.market, nation: h.nation, reuters: h.reuters });
-        qInput.value = h.name;
-        box.hidden = true;
-      };
-    }
-    box.hidden = false;
-  }, 250);
-});
-document.addEventListener('click', (e) => { if (!e.target.closest('.search-box')) $('#an-suggest').hidden = true; });
+const reportSearch = stockSearch('an');
 
 // ───────── 생성 요청 ─────────
 $('#an-form').addEventListener('submit', async (e) => {
@@ -164,10 +176,10 @@ $('#an-form').addEventListener('submit', async (e) => {
   const btn = $('#an-submit');
   btn.disabled = true; $('#an-msg').textContent = '';
   try {
-    const body = { query: qInput.value.trim(), notes: $('#an-notes').value.trim(), ...(picked || {}) };
+    const body = { ...reportSearch.body(), notes: $('#an-notes').value.trim() };
     const r = await (await fetch('./api/reports', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })).json();
     if (!r.ok) { $('#an-msg').innerHTML = `<span class="err">${esc(r.error)}</span>`; return; }
-    qInput.value = ''; $('#an-notes').value = ''; setPicked(null);
+    reportSearch.clear(); $('#an-notes').value = '';
     location.hash = `#analysis/${r.id}`;
   } catch {
     $('#an-msg').innerHTML = '<span class="err">서버에 연결할 수 없습니다</span>';
@@ -292,4 +304,3 @@ ${ratingBox(rep)}
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
-showTab();
