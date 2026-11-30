@@ -67,9 +67,6 @@ function renderConsult(c) {
     : `<div class="cs-turn assistant">${avatar('chair', { label: '의장' })}<div class="cs-answer"><b class="cs-speaker">의장</b>${m.error ? `<div class="err">${esc(m.text)}</div>` : `<article class="report">${markdown(m.text)}</article>`}</div></div>`);
   const [first, ...rest] = c.messages;
   const view = $('#cs-view');
-  // 3초마다 다시 그려도 펼쳐 둔 의견은 유지한다
-  const opened = view.dataset.id === c.id ? [...view.querySelectorAll('details[open]')].map((d) => d.dataset.id) : [];
-  view.dataset.id = c.id;
   const byId = Object.fromEntries(c.opinions.map((o) => [o.id, o]));
   // 위원 판단이 시작된 뒤에만 지도·카드를 그린다
   const convened = c.opinions.length || (running && c.stage === 'agents');
@@ -86,7 +83,6 @@ function renderConsult(c) {
     ${factsSection(c.facts)}
     ${rest.slice(1).map(turn).join('')}
     ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}`;
-  opened.forEach((id) => view.querySelector(`details[data-id="${id}"]`)?.setAttribute('open', ''));
 }
 
 $('#cs-form').addEventListener('submit', async (e) => {

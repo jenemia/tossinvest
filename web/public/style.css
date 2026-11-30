@@ -193,11 +193,11 @@ button.danger { color: var(--up); }
 .m-dot { position: absolute; z-index: 1; left: calc(50% - 6px); top: 2px; width: 12px; height: 12px; border-radius: 50%; background: var(--flat); box-shadow: 0 0 0 2px var(--card); }
 .m-value { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap; }
 
-.cs-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(176px, 1fr)); gap: 10px; margin: 0 0 18px; align-items: start; }
+.cs-agents { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr)); gap: 10px; margin: 0 0 18px; align-items: start; }
 .cs-agent { border: 1px solid var(--line); border-top: 5px solid var(--who); border-radius: 14px; padding: 12px; font-size: 13px; min-width: 0; }
 .cs-agent { word-break: keep-all; }
-.cs-agent header { flex-direction: column; gap: 4px; margin: 0 0 10px; text-align: center; }
-.cs-agent header .avatar { width: 84px; height: 84px; }
+.cs-agent header { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; margin: 0 0 10px; }
+.cs-agent header .avatar { width: 72px; height: 72px; }
 .cs-agent header small { display: block; color: var(--muted); font-size: 11px; }
 .cs-agent.waiting .avatar { animation: bob 1.4s ease-in-out infinite; }
 @keyframes bob { 50% { transform: translateY(-4px); } }
@@ -207,17 +207,20 @@ button.danger { color: var(--up); }
 .who-meter b { font-variant-numeric: tabular-nums; }
 .bubble { position: relative; background: var(--bg); border-radius: 12px; padding: 9px 11px; overflow-wrap: anywhere; }
 .bubble::before { content: ''; position: absolute; left: 26px; top: -7px; border: 7px solid transparent; border-top: 0; border-bottom-color: var(--bg); }
-.bubble summary { cursor: pointer; list-style: none; }
-.bubble summary::-webkit-details-marker { display: none; }
-.bubble summary em { display: block; font-style: normal; font-size: 12px; font-weight: 600; color: var(--accent); margin-top: 4px; }
-.bubble summary em::after { content: '근거 더 보기 ▾'; }
-.bubble details[open] summary em::after { content: '접기 ▴'; }
-.bubble p { margin: 8px 0 0; }
 .bubble.thinking { display: flex; gap: 5px; justify-content: center; padding: 14px; }
 .bubble.thinking span { width: 7px; height: 7px; border-radius: 50%; background: var(--muted); animation: blink 1.2s infinite; }
 .bubble.thinking span:nth-child(2) { animation-delay: .2s; } .bubble.thinking span:nth-child(3) { animation-delay: .4s; }
 @keyframes blink { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .cs-agent.waiting .avatar, .bubble.thinking span { animation: none; } }
+
+/* 코멘트 분류. 긍정=빨강, 부정=파랑은 강세·약세 색과 같은 뜻이다. 분류 이름을 항상 글자로 쓴다 */
+.points { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.point { --k: var(--flat); border-left: 3px solid var(--k); border-radius: 3px 10px 10px 3px; background: color-mix(in srgb, var(--k) 9%, var(--card)); padding: 8px 10px; overflow-wrap: anywhere; }
+.point h4 { margin: 0 0 3px; font-size: 13px; display: flex; gap: 6px; align-items: baseline; flex-wrap: wrap; }
+.point h4 em { font-style: normal; font-size: 11px; border: 1px solid var(--k); border-radius: 99px; padding: 0 7px; white-space: nowrap; }
+.point p { margin: 0; }
+.k-verdict { --k: var(--fg); } .k-positive { --k: var(--up); } .k-negative { --k: var(--down); }
+.k-evidence { --k: var(--flat); } .k-condition { --k: var(--s1); } .k-limit { --k: #c98a12; }
 
 .cs-facts { margin: 0 0 18px; }
 .cs-facts h2 small { font-weight: 400; margin-left: 6px; }

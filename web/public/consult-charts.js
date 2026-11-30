@@ -53,16 +53,19 @@ function opinionMap(byId, running) {
   </div>`;
 }
 
-// ───────── 위원 카드: 캐릭터 + 말풍선 ─────────
+// ───────── 위원 카드: 캐릭터 + 분류된 코멘트 ─────────
+// 키는 consult.mjs 의 POINT_KINDS 와 같다
+const KINDS = { verdict: '판단', positive: '긍정', negative: '부정', evidence: '근거', condition: '조건', limit: '한계' };
+const pointList = (points) => `<ul class="points">${points.map((p) => {
+  const kind = KINDS[p.kind] ? p.kind : 'evidence';
+  return `<li class="point k-${kind}"><h4><em>${KINDS[kind]}</em>${esc(p.title)}</h4><p>${esc(p.text)}</p></li>`;
+}).join('')}</ul>`;
+
 function agentCard([id, label, style], o, running) {
   if (!o && !running) return '';
-  // 첫 문장만 펼쳐 두고 나머지는 접는다. 소수점(31.5%)에서 끊기지 않게 마침표 뒤 공백으로 나눈다.
-  const [lead, ...rest] = String(o?.reasoning || '').split(/(?<=[.!?])\s+/);
-  const body = !o
-    ? '<div class="bubble thinking"><span></span><span></span><span></span></div>'
-    : `<div class="bubble">${rest.length
-      ? `<details data-id="${id}"><summary><span>${esc(lead)}</span><em></em></summary><p>${esc(rest.join(' '))}</p></details>`
-      : esc(lead)}</div>`;
+  // 분류가 없는 의견(기권 사유, 분류 전 상담)은 글 그대로 보여준다
+  const body = !o ? '<div class="bubble thinking"><span></span><span></span><span></span></div>'
+    : o.points?.length ? pointList(o.points) : `<div class="bubble">${esc(o.reasoning)}</div>`;
   const meter = !o ? '' : o.abstained
     ? '<div class="who-meter"><span class="badge">기권</span></div>'
     : `<div class="who-meter">${stanceBadge(o.signal)}<span class="meter" data-tip="확신도 ${Math.round(o.confidence)} / 100"><i class="v-${o.signal}" style="width:${clamp(o.confidence)}%"></i></span><b>${Math.round(o.confidence)}</b></div>`;

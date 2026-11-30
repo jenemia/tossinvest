@@ -29,8 +29,14 @@ async function loadPersonas(dir) {
   }));
 }
 
+// 위원 코멘트의 분류. 화면의 이름·색은 consult-charts.js 의 KINDS 가 같은 키를 쓴다.
+const POINT_KINDS = ['verdict', 'positive', 'negative', 'evidence', 'condition', 'limit'];
+const parsePoints = (list) => (Array.isArray(list) ? list : [])
+  .map((p) => ({ kind: POINT_KINDS.includes(p?.kind) ? p.kind : 'evidence', title: String(p?.title || '').trim(), text: String(p?.text || '').trim() }))
+  .filter((p) => p.text);
+
 // 원본 LLMAgent._parse 와 같은 검증
-function parseOpinion(text) {
+export function parseOpinion(text) {
   const raw = text.match(/\{[\s\S]*\}/)?.[0];
   if (!raw) throw new Error('JSON 응답이 아닙니다');
   const d = JSON.parse(raw);
@@ -38,7 +44,10 @@ function parseOpinion(text) {
   if (!(signal in SIGN)) throw new Error(`알 수 없는 signal: ${d.signal}`);
   const confidence = Number(d.confidence);
   if (!(confidence >= 0 && confidence <= 100)) throw new Error(`confidence 범위 오류: ${d.confidence}`);
-  return { signal, confidence, reasoning: String(d.reasoning || '') };
+  const points = parsePoints(d.points);
+  // 의장 프롬프트와 예전 화면은 한 덩어리 글(reasoning)을 쓴다
+  if (!points.length) return { signal, confidence, reasoning: String(d.reasoning || '') };
+  return { signal, confidence, points, reasoning: points.map((p) => p.text).join(' ') };
 }
 
 // 원본 portfolio/construction.py 의 conviction: 기권을 뺀 signal×confidence 평균(에이전트 가중치는 모두 1)
@@ -64,7 +73,16 @@ Columns marked (추정) are analyst estimates, not reported results. Data labels
 
 ${ctx}
 
-Write the "reasoning" value in Korean (2-4 sentences). Keep "signal" in English.`;
+Output format: this replaces the "reasoning" string in your schema with a "points" array. Respond with JSON only:
+{"signal": "bullish" | "bearish" | "neutral", "confidence": <0-100>,
+ "points": [{"kind": "<kind>", "title": "<Korean heading>", "text": "<Korean, 1-2 sentences>"}]}
+- 3 to 5 points. Each point covers one idea; never mix a strength and a concern in one point.
+- kind: "verdict" (your conclusion and what you would do), "positive" (strength), "negative" (concern or risk),
+  "evidence" (numbers or calculation your judgment rests on), "condition" (what would change your view),
+  "limit" (missing data, what you could not judge).
+- Put exactly one "verdict" point first. Use only the other kinds you actually have content for.
+- title: a specific Korean heading of at most 14 characters, e.g. "이익 성장 지속", "안전마진 부족". Do not just repeat the kind name.
+- text: complete sentences in your own voice that read on their own. Keep "signal" and "kind" in English.`;
 
 function chairPrompt(c, history, question) {
   const opinions = c.opinions.map((o) => (o.abstained
