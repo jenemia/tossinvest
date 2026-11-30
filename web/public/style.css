@@ -295,3 +295,13 @@ button.danger { color: var(--up); }
 .rc-rest { margin: 0 0 14px; }
 /* 데이터 툴팁은 긴 추천 이유도 보여준다 */
 .cs-tip { white-space: normal; width: max-content; max-width: min(320px, calc(100vw - 16px)); }
+.rc-diff { margin: 0 0 18px; }
+.rc-diff h2 small { font-weight: 400; margin-left: 6px; }
+.rc-diff ul { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+.rc-diff li { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; word-break: keep-all; }
+.rc-diff p { margin: 6px 0 0; }
+.rc-diff-head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.rc-diff-head small { color: var(--muted); }
+.rc-changes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.rc-change { font-size: 12px; background: var(--bg); border: 1px solid transparent; border-radius: 99px; padding: 2px 9px; cursor: help; }
+.rc-change.reversed { border-color: var(--up); font-weight: 700; }

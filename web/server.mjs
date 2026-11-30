@@ -29,6 +29,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const REPORT_DIR = path.join(ROOT, 'reports');
 const CONSULT_DIR = path.join(ROOT, 'consults');
 const RECOMMEND_DIR = path.join(ROOT, 'recommends');
+const RECOMMEND_AUTO = process.env.RECOMMEND_AUTO !== 'off'; // 매달 말일 종목 추천 자동 발행
 
 // id → [tossctl 인자, 캐시 초]
 const QUERIES = {
@@ -464,4 +465,11 @@ for (const r of await Promise.all((await readdir(REPORT_DIR)).filter((f) => f.en
 await consults.init();
 await recommends.init();
 
-server.listen(PORT, HOST, () => console.log(`tossinvest web: http://${HOST}:${PORT}/`));
+server.listen(PORT, HOST, () => {
+  console.log(`tossinvest web: http://${HOST}:${PORT}/`);
+  if (!RECOMMEND_AUTO) return;
+  // 포트를 잡은 서버만 일정을 확인한다. 10분마다라서 18:00~18:10 사이에 시작한다.
+  const check = () => recommends.publishIfDue().catch((e) => console.log(`정기 추천 확인 실패: ${e.message}`));
+  check();
+  setInterval(check, 10 * 60_000);
+});
