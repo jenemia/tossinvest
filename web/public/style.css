@@ -267,3 +267,31 @@ button.danger { color: var(--up); }
 .bar-value { font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 .cs-tip { position: fixed; z-index: 20; pointer-events: none; background: var(--fg); color: var(--card); font-size: 12px; padding: 4px 9px; border-radius: 6px; white-space: nowrap; }
+
+/* ── 종목 추천 ── */
+.rc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(340px, 100%), 1fr)); gap: 10px; margin-bottom: 14px; align-items: start; }
+.rc-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; min-width: 0; word-break: keep-all; }
+.rc-card header { justify-content: flex-start; flex-wrap: nowrap; gap: 10px; margin: 0 0 10px; }
+.rc-rank { flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--accent); color: #fff; font-style: normal; font-weight: 800; display: grid; place-items: center; }
+.rc-title { flex: 1; min-width: 0; }
+.rc-title b { display: block; font-size: 16px; }
+.rc-title small, .rc-score small { color: var(--muted); font-size: 11px; }
+.rc-score { text-align: right; }
+.rc-score > b { margin-left: 6px; font-size: 18px; font-variant-numeric: tabular-nums; }
+.rc-score small { display: block; }
+.rc-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.rc-stats span { background: var(--bg); border-radius: 8px; padding: 5px 8px; font-variant-numeric: tabular-nums; }
+.rc-stats small { display: block; color: var(--muted); font-size: 11px; }
+.rc-pickers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 10px 0 8px; }
+.rc-picker { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; cursor: help; }
+.rc-picker .avatar { width: 28px; height: 28px; }
+.rc-card summary, .rc-rest summary { cursor: pointer; color: var(--accent); font-size: 13px; }
+.rc-verdicts { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.rc-verdicts li { display: flex; gap: 8px; font-size: 13px; }
+.rc-verdicts .avatar { width: 36px; height: 36px; }
+.rc-verdicts p { margin: 2px 0 0; }
+.rc-verdicts small { color: var(--muted); }
+.rc-actions { display: flex; justify-content: flex-end; margin-top: 8px; }
+.rc-rest { margin: 0 0 14px; }
+/* 데이터 툴팁은 긴 추천 이유도 보여준다 */
+.cs-tip { white-space: normal; width: max-content; max-width: min(320px, calc(100vw - 16px)); }

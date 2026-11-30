@@ -3,7 +3,7 @@
 // ───────── 탭 ─────────
 function currentTab() {
   const tab = location.hash.slice(1).split('/')[0];
-  return ['analysis', 'consult'].includes(tab) ? tab : 'home';
+  return ['analysis', 'consult', 'recommend'].includes(tab) ? tab : 'home';
 }
 function showTab() {
   const tab = currentTab();
@@ -16,6 +16,7 @@ function showTab() {
     if (id) openReport(id);
   }
   if (tab === 'consult') showConsult(location.hash.split('/')[1]);
+  if (tab === 'recommend') showRecommend(location.hash.split('/')[1]);
 }
 window.addEventListener('hashchange', showTab);
 
@@ -165,6 +166,7 @@ function stockSearch(prefix) {
   return {
     input,
     body: () => ({ query: input.value.trim(), ...(picked || {}) }),
+    select: (p) => { setPicked(p); input.value = p.name; box.hidden = true; },
     clear: () => { input.value = ''; setPicked(null); },
   };
 }

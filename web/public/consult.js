@@ -123,5 +123,3 @@ $('#cs-view').addEventListener('click', async (e) => {
   history.replaceState(null, '', '#consult');
   loadConsultList();
 });
-
-showTab(); // 모든 화면 스크립트가 준비된 뒤 첫 탭을 그린다

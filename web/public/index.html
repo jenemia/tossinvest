@@ -13,6 +13,7 @@
     <a href="#home" data-tab="home" role="tab">홈</a>
     <a href="#analysis" data-tab="analysis" role="tab">주식분석</a>
     <a href="#consult" data-tab="consult" role="tab">종목 상담</a>
+    <a href="#recommend" data-tab="recommend" role="tab">종목 추천</a>
   </nav>
   <div class="meta" data-only="home"><span id="updated">불러오는 중…</span> <button id="refresh" type="button">새로고침</button></div>
 </header>
@@ -113,11 +114,35 @@
   </div>
 </main>
 
+<main id="view-recommend" data-view="recommend" hidden>
+  <section class="panel">
+    <h2>종목 추천 <span class="count">코스피200</span></h2>
+    <div class="stock-form">
+      <div class="form-row">
+        <span class="sub">AI 위원 5명이 코스피200 전 종목의 지표를 보고 각자 후보를 고른 뒤, 모인 후보를 전원이 다시 판단합니다. 앞으로 6~12개월 강할 것으로 보는 종목을 합의 점수순으로 최대 10개 보여줍니다. 몇 분 걸리고 창을 닫아도 계속 진행합니다.</span>
+        <button id="rc-start" type="button" class="primary">추천 받기</button>
+      </div>
+      <div id="rc-msg" class="sub"></div>
+    </div>
+  </section>
+
+  <div class="an-layout">
+    <aside class="panel an-list">
+      <h2>추천 기록</h2>
+      <div id="rc-list" class="list"></div>
+    </aside>
+    <section class="panel an-view">
+      <div id="rc-view"><div class="empty">왼쪽 기록에서 고르거나 새로 추천을 받으세요.</div></div>
+    </section>
+  </div>
+</main>
+
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
 <script src="./app.js"></script>
 <script src="./analysis.js"></script>
 <script src="./avatars.js"></script>
 <script src="./consult-charts.js"></script>
 <script src="./consult.js"></script>
+<script src="./recommend.js"></script>
 </body>
 </html>

@@ -7,7 +7,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { factsOf } from './consult-facts.mjs';
 
-const AGENTS = [
+export const AGENTS = [
   ['buffett', '워런 버핏', '해자·장기 보유'],
   ['graham', '벤저민 그레이엄', '안전마진'],
   ['munger', '찰리 멍거', '우량 기업·적정 가격'],
@@ -20,7 +20,7 @@ const MAX_RUNNING = 2;
 const MAX_TURNS = 30;
 
 // 원본 파일의 get_system_prompt() 가 돌려주는 삼중따옴표 문자열만 꺼낸다.
-async function loadPersonas(dir) {
+export async function loadPersonas(dir) {
   return Promise.all(AGENTS.map(async ([id, label, style]) => {
     const src = await readFile(path.join(dir, `${id}.py`), 'utf8');
     const system = src.match(/def get_system_prompt\(self\)[^\n]*\n\s*return """([\s\S]*?)"""/)?.[1];

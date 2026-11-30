@@ -1,6 +1,7 @@
 // 토스증권 조회 전용 웹 서비스. tossctl 을 읽기 명령만 화이트리스트로 호출한다.
 // 주문·변경 명령은 절대 호출하지 않는다(대시보드에서 실거래 불가).
 // 종목 상담은 ai-hedge-fund 투자자 에이전트 구조(consult.mjs) → consults/ 에 저장.
+// 종목 추천은 같은 에이전트가 코스피200에서 종목을 찾는다(recommend.mjs) → recommends/ 에 저장.
 // 주식분석은 토스를 거치지 않는다: 네이버 금융·야후 파이낸스 데이터 + claude CLI(웹 검색만 허용) → reports/ 에 저장.
 import http from 'node:http';
 import { execFile, spawn } from 'node:child_process';
@@ -9,6 +10,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createConsultService } from './consult.mjs';
+import { createRecommendService } from './recommend.mjs';
 import { timeseriesUrl, usBalanceSheet } from './usfinance.mjs';
 
 const HOST = '127.0.0.1';
@@ -26,6 +28,7 @@ const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
 const REPORT_DIR = path.join(ROOT, 'reports');
 const CONSULT_DIR = path.join(ROOT, 'consults');
+const RECOMMEND_DIR = path.join(ROOT, 'recommends');
 
 // id → [tossctl 인자, 캐시 초]
 const QUERIES = {
@@ -366,6 +369,25 @@ async function handleConsults(req, res, id, isMessage) {
   res.writeHead(405).end();
 }
 
+// ───────── 종목 추천 (recommend.mjs) ─────────
+const recommends = createRecommendService({
+  dir: RECOMMEND_DIR, personaDir: PERSONA_DIR, getJSON, financeTable,
+  runClaude: (prompt, opts) => runClaude(prompt, { ...opts, cwd: RECOMMEND_DIR }),
+});
+
+// POST /api/recommends, GET·DELETE /api/recommends[/:id]
+async function handleRecommends(req, res, id) {
+  const send = ({ code, body }) => json(res, code, body);
+  // 본문은 쓰지 않지만 JSON 요청만 받는다(다른 사이트의 단순 POST 로 실행되지 않게)
+  if (req.method === 'POST' && !id) {
+    if (!/^application\/json/.test(req.headers['content-type'] || '')) return json(res, 415, { ok: false, error: '잘못된 요청' });
+    return send(await recommends.create());
+  }
+  if (req.method === 'GET') return send(await (id ? recommends.get(id) : recommends.list()));
+  if (req.method === 'DELETE' && id) return send(await recommends.remove(id));
+  res.writeHead(405).end();
+}
+
 // ───────── HTTP ─────────
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -376,6 +398,9 @@ const server = http.createServer(async (req, res) => {
 
   const cm = url.pathname.match(/^\/api\/consults(?:\/([\w-]+)(\/messages)?)?$/);
   if (cm) return handleConsults(req, res, cm[1], Boolean(cm[2]));
+
+  const rc = url.pathname.match(/^\/api\/recommends(?:\/([\w-]+))?$/);
+  if (rc) return handleRecommends(req, res, rc[1]);
 
   if (url.pathname === '/api/reports' && req.method === 'POST') {
     let b;
@@ -437,5 +462,6 @@ for (const r of await Promise.all((await readdir(REPORT_DIR)).filter((f) => f.en
 }
 
 await consults.init();
+await recommends.init();
 
 server.listen(PORT, HOST, () => console.log(`tossinvest web: http://${HOST}:${PORT}/`));
