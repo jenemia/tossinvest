@@ -5,6 +5,7 @@
 import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
+import { factsOf } from './consult-facts.mjs';
 
 const AGENTS = [
   ['buffett', '워런 버핏', '해자·장기 보유'],
@@ -219,8 +220,8 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
     async get(id) {
       const c = await load(id);
       if (!c) return fail(404, '상담을 찾을 수 없습니다');
-      const { context, ...data } = c; // 참고 데이터 원문은 화면에 필요 없다
-      return { code: 200, body: { ok: true, data } };
+      const { context, ...data } = c; // 참고 데이터 원문은 보내지 않고, 인포그래픽에 쓸 숫자만 뽑아 보낸다
+      return { code: 200, body: { ok: true, data: { ...data, facts: factsOf(context) } } };
     },
 
     async list() {

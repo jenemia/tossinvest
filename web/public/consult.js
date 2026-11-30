@@ -1,9 +1,9 @@
 // 종목 상담 화면. app.js 의 $, esc 와 analysis.js 의 markdown, stockSearch, fmtDate, currentTab 을 같이 쓴다.
-const STANCE = { bullish: ['강세', 'buy'], neutral: ['중립', 'hold'], bearish: ['약세', 'avoid'] };
-const stanceBadge = (s) => (STANCE[s] ? `<span class="badge ${STANCE[s][1]}">${STANCE[s][0]}</span>` : '');
 const STAGE = { data: '시세·재무 데이터를 모으는 중', agents: '위원들이 각자 판단하는 중', chair: '답변을 정리하는 중' };
 
 const consultSearch = stockSearch('cs');
+$('#cs-members').innerHTML = [...MEMBERS, ['chair', '의장', '종합 답변']]
+  .map(([id, label, style]) => `<li>${avatar(id, { mood: 'bullish' })}<b>${esc(label)}</b><small>${esc(style)}</small></li>`).join('');
 let consultId, consultTimer, consultShown;
 
 async function request(url, options) {
@@ -48,7 +48,7 @@ async function openConsult(id) {
   if (!r.ok) { resetConsultView(r.error); return; }
   const c = r.data;
   // 바뀐 게 없으면 다시 그리지 않는다(읽는 중 화면이 흔들리지 않게)
-  const key = [c.status, c.stage, c.opinions.length, c.messages.length].join(':');
+  const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts)].join(':');
   if (consultShown?.id !== id || consultShown.key !== key) {
     if (consultShown?.id === id && c.status !== 'running') loadConsultList();
     consultShown = { id, key };
@@ -59,28 +59,34 @@ async function openConsult(id) {
   if (c.status === 'running') consultTimer = setTimeout(() => { if (currentTab() === 'consult') openConsult(id); }, 3000);
 }
 
-function agentCard(o) {
-  const verdict = o.abstained ? '<span class="badge">기권</span>' : `${stanceBadge(o.signal)} <b>${Math.round(o.confidence)}</b>`;
-  return `<div class="cs-agent"><header><div><b>${esc(o.label)}</b><small>${esc(o.style)}</small></div><div>${verdict}</div></header>${esc(o.reasoning)}</div>`;
-}
-
 function renderConsult(c) {
+  const running = c.status === 'running';
   const k = c.consensus;
   const turn = (m) => (m.role === 'user'
     ? `<div class="cs-turn user">${esc(m.text)}</div>`
-    : `<div class="cs-turn assistant">${m.error ? `<div class="err">${esc(m.text)}</div>` : `<article class="report">${markdown(m.text)}</article>`}</div>`);
+    : `<div class="cs-turn assistant">${avatar('chair', { label: '의장' })}<div class="cs-answer"><b class="cs-speaker">의장</b>${m.error ? `<div class="err">${esc(m.text)}</div>` : `<article class="report">${markdown(m.text)}</article>`}</div></div>`);
   const [first, ...rest] = c.messages;
-  $('#cs-view').innerHTML = `
-    <div class="report-actions"><button type="button" data-act="delete" class="danger"${c.status === 'running' ? ' disabled' : ''}>삭제</button></div>
+  const view = $('#cs-view');
+  // 3초마다 다시 그려도 펼쳐 둔 의견은 유지한다
+  const opened = view.dataset.id === c.id ? [...view.querySelectorAll('details[open]')].map((d) => d.dataset.id) : [];
+  view.dataset.id = c.id;
+  const byId = Object.fromEntries(c.opinions.map((o) => [o.id, o]));
+  // 위원 판단이 시작된 뒤에만 지도·카드를 그린다
+  const convened = c.opinions.length || (running && c.stage === 'agents');
+  view.innerHTML = `
+    <div class="report-actions"><button type="button" data-act="delete" class="danger"${running ? ' disabled' : ''}>삭제</button></div>
     <div class="cs-head">
       <div><div class="rb-name">${esc(c.title)}</div><div class="sub">${esc(c.symbol || '')} · ${fmtDate(c.createdAt)}${c.dataAt ? ` · 데이터 기준 ${fmtDate(c.dataAt)}` : ''}</div></div>
-      ${k ? `<div class="rb-rating ${STANCE[k.stance][1]}">${STANCE[k.stance][0]}<small>합의 ${k.score > 0 ? '+' : ''}${k.score.toFixed(2)} · 강세 ${k.bullish} 중립 ${k.neutral} 약세 ${k.bearish}${k.abstained ? ` 기권 ${k.abstained}` : ''}</small></div>` : ''}
     </div>
     ${turn(first)}
-    ${c.opinions.length ? `<div class="cs-agents">${c.opinions.map(agentCard).join('')}</div>` : ''}
-    ${rest.map(turn).join('')}
-    ${c.status === 'running' ? `<div class="running"><div class="spinner"></div><div>${STAGE[c.stage] || '처리 중'}…</div></div>` : ''}
+    ${running ? `<div class="running"><div class="spinner"></div><div>${STAGE[c.stage] || '처리 중'}…</div></div>` : ''}
+    ${convened ? `<div class="cs-summary${k ? '' : ' single'}">${k ? verdictPanel(k) : ''}${opinionMap(byId, running)}</div>
+    ${agentSection(c.opinions, running)}` : ''}
+    ${rest.slice(0, 1).map(turn).join('')}
+    ${factsSection(c.facts)}
+    ${rest.slice(1).map(turn).join('')}
     ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}`;
+  opened.forEach((id) => view.querySelector(`details[data-id="${id}"]`)?.setAttribute('open', ''));
 }
 
 $('#cs-form').addEventListener('submit', async (e) => {
