@@ -23,6 +23,8 @@ async function loadRecommendList() {
 
 function showRecommend(id) {
   recommendId = id;
+  showDetail('recommend', Boolean(id));
+  if (id) window.scrollTo({ top: 0 });
   loadRecommendList();
   if (id) openRecommend(id);
   else resetRecommendView('왼쪽 기록에서 고르거나 새로 추천을 받으세요.');
@@ -165,9 +167,12 @@ $('#rc-view').addEventListener('click', async (e) => {
   if (code) { // 상담 탭에 종목을 채워 둔다. 시작은 사용자가 누른다.
     const x = recommendData.candidates.find((s) => s.symbol === code);
     consultSearch.select({ symbol: x.symbol, name: x.name, market: 'KOSPI', nation: 'KOR' });
-    location.hash = '#consult';
-    $('#cs-question').focus();
+    // hashchange 는 팝업을 닫으므로, 화면을 바로 바꾼 뒤 팝업을 연다
+    history.pushState(null, '', '#consult');
+    showTab();
     window.scrollTo({ top: 0 });
+    $('#cs-dialog').showModal();
+    $('#cs-question').focus();
     return;
   }
   if (!e.target.closest('button[data-act="delete"]')) return;
@@ -176,6 +181,7 @@ $('#rc-view').addEventListener('click', async (e) => {
   const r = await request(`./api/recommends/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!r.ok) { alert(r.error); return; }
   recommendId = undefined;
+  showDetail('recommend', false);
   resetRecommendView('추천 기록을 삭제했습니다.');
   history.replaceState(null, '', '#recommend');
   loadRecommendList();

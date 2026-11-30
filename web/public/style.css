@@ -65,8 +65,26 @@ footer { color: var(--muted); font-size: 12px; text-align: center; margin: 8px 0
 button.link { border: 0; background: none; color: var(--accent); padding: 0 4px; }
 
 .an-layout { display: grid; grid-template-columns: 260px 1fr; gap: 10px; align-items: start; }
-@media (max-width: 800px) { .an-layout { grid-template-columns: 1fr; } }
 .an-list { position: sticky; top: 10px; max-height: calc(100vh - 20px); overflow-y: auto; }
+.an-back { display: none; }
+/* 1열 화면: sticky 목록은 본문을 덮으므로 풀고, 상담·추천은 목록과 상세를 한 번에 하나만 보여준다 */
+@media (max-width: 800px) {
+  .an-layout { grid-template-columns: 1fr; }
+  .an-list { position: static; max-height: none; }
+  /* 리포트 목록은 본문 위에 계속 보이므로 높이를 제한한다 */
+  .an-layout:not(.master-detail) .an-list { max-height: 40vh; }
+  .master-detail:not(.has-detail) > .an-view, .master-detail.has-detail > .an-list { display: none; }
+  .an-back { display: inline-block; margin-bottom: 10px; padding: 4px 0; color: var(--accent); text-decoration: none; font-weight: 600; }
+}
+.list-head, .sheet-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 10px; }
+.list-head h2, .sheet-head h2 { margin: 0; }
+.list-head button { padding: 5px 10px; white-space: nowrap; }
+
+/* 입력 팝업 */
+.sheet { width: min(640px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--card); color: var(--fg); overscroll-behavior: contain; }
+.sheet::backdrop { background: rgba(0,0,0,.5); }
+.sheet-body { padding: 14px; }
+body:has(.sheet[open]) { overflow: hidden; }
 .report-item { color: var(--fg); text-decoration: none; align-items: center; gap: 6px; padding: 7px 6px !important; border-radius: 6px; }
 .report-item small { display: block; margin: 0; font-size: 11px; }
 .report-item.active { background: var(--bg); }

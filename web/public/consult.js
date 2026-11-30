@@ -2,6 +2,15 @@
 const STAGE = { data: '시세·재무 데이터를 모으는 중', agents: '위원들이 각자 판단하는 중', chair: '답변을 정리하는 중' };
 
 const consultSearch = stockSearch('cs');
+
+// 입력 팝업(상담·추천 공용). 바깥을 누르거나 화면을 옮기면 닫힌다.
+document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('click', () => $(`#${b.dataset.open}`).showModal()));
+document.querySelectorAll('.sheet').forEach((d) => d.addEventListener('click', (e) => {
+  if (e.target === d || e.target.closest('[data-close]')) d.close();
+}));
+window.addEventListener('hashchange', () => document.querySelectorAll('.sheet[open]').forEach((d) => d.close()));
+// 좁은 화면에서 목록과 상세 중 무엇을 보일지 정한다
+const showDetail = (tab, on) => $(`#view-${tab} .an-layout`).classList.toggle('has-detail', on);
 $('#cs-members').innerHTML = [...MEMBERS, ['chair', '의장', '종합 답변']]
   .map(([id, label, style]) => `<li>${avatar(id, { mood: 'bullish' })}<b>${esc(label)}</b><small>${esc(style)}</small></li>`).join('');
 let consultId, consultTimer, consultShown;
@@ -24,6 +33,8 @@ async function loadConsultList() {
 
 function showConsult(id) {
   consultId = id;
+  showDetail('consult', Boolean(id));
+  if (id) window.scrollTo({ top: 0 });
   loadConsultList();
   if (id) openConsult(id);
   else resetConsultView('왼쪽 목록에서 상담을 고르거나 새로 시작하세요.');
@@ -119,6 +130,7 @@ $('#cs-view').addEventListener('click', async (e) => {
   const r = await request(`./api/consults/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!r.ok) { alert(r.error); return; }
   consultId = undefined;
+  showDetail('consult', false);
   resetConsultView('상담을 삭제했습니다.');
   history.replaceState(null, '', '#consult');
   loadConsultList();
