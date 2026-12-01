@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { createConsultService } from './consult.mjs';
 import { createRecommendService } from './recommend.mjs';
 import { pdfName, printToPdf } from './pdf.mjs';
+import { createPerformanceService } from './performance.mjs';
 import { timeseriesUrl, usBalanceSheet } from './usfinance.mjs';
 
 const HOST = '127.0.0.1';
@@ -390,6 +391,9 @@ async function handleRecommends(req, res, id) {
   res.writeHead(405).end();
 }
 
+// ───────── 상담·추천 성적표 (performance.mjs) ─────────
+const scoreboard = createPerformanceService({ getJSON, listConsults: consults.records, listRecommends: recommends.records });
+
 // ───────── 상담·추천 PDF (pdf.mjs) ─────────
 let printing = 0; // Chrome 을 동시에 많이 띄우지 않는다
 
@@ -457,6 +461,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+
+  if (url.pathname === '/api/performance') {
+    const { code, body } = await scoreboard.report();
+    return json(res, code, body);
+  }
 
   if (url.pathname === '/api/reports') return json(res, 200, { ok: true, data: await listReports() });
   const rm = url.pathname.match(/^\/api\/reports\/([\w-]+)$/);

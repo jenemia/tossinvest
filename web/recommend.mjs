@@ -330,6 +330,7 @@ export function createRecommendService({ dir, personaDir, getJSON, financeTable,
 
   return {
     publishIfDue,
+    records,
 
     async init() {
       await mkdir(dir, { recursive: true });

@@ -351,3 +351,26 @@ button.danger { color: var(--up); }
 .print .rc-card summary { display: none; }
 .print .rc-rest summary { list-style: none; color: var(--fg); font-weight: 700; }
 .print .rc-verdicts { border-top: 1px solid var(--line); padding-top: 8px; }
+
+/* ── 성적표 (performance.js) ── */
+.pf-box { border: 1px solid var(--line); border-radius: 10px; margin-bottom: 10px; }
+.pf-box summary { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; cursor: pointer; font-weight: 700; }
+.pf-box summary span { font-weight: 400; color: var(--muted); font-size: 12px; }
+#cs-perf-body { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 8px 10px; }
+.pf-tabs { display: flex; gap: 4px; }
+.pf-tabs button { flex: 1; padding: 3px 4px; font-size: 12px; }
+.pf-tabs button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
+.pf-warn { font-size: 12px; background: var(--bg); border-radius: 6px; padding: 6px 8px; }
+.pf-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.pf-head b { font-size: 22px; }
+.pf-head span { color: var(--muted); font-size: 12px; }
+.pf-table { width: 100%; border-collapse: collapse; font-size: 11.5px; font-variant-numeric: tabular-nums; }
+.pf-table th, .pf-table td { text-align: right; padding: 3px 2px; font-size: 11.5px; border-bottom: 1px solid var(--line); }
+.pf-table th:first-child, .pf-table td[colspan] { text-align: left; }
+.pf-table thead th { color: var(--muted); font-weight: 400; }
+.pf-card { margin: 0 0 18px; }
+.pf-scroll { overflow-x: auto; margin-top: 6px; }
+.pf-mark { font-weight: 700; white-space: nowrap; }
+.pf-mark.hit { color: var(--accent); }
+.pf-mark.miss { color: var(--muted); }
+.print .pf-card { break-inside: avoid; }

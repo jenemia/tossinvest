@@ -57,6 +57,7 @@ function showConsult(id) {
   showDetail('consult', Boolean(id));
   if (id) window.scrollTo({ top: 0 });
   loadConsultList();
+  loadPerformance();
   if (id) openConsult(id);
   else resetConsultView('왼쪽 목록에서 상담을 고르거나 새로 시작하세요.');
 }
@@ -82,7 +83,7 @@ async function openConsult(id) {
   // 바뀐 게 없으면 다시 그리지 않는다(읽는 중 화면이 흔들리지 않게)
   const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts)].join(':');
   if (consultShown?.id !== id || consultShown.key !== key) {
-    if (consultShown?.id === id && c.status !== 'running') loadConsultList();
+    if (consultShown?.id === id && c.status !== 'running') { loadConsultList(); loadPerformance(); }
     consultShown = { id, key };
     renderConsult(c);
   }
@@ -112,10 +113,12 @@ function renderConsult(c) {
     ${convened ? `<div class="cs-summary${k ? '' : ' single'}">${k ? verdictPanel(k) : ''}${opinionMap(byId, running)}</div>
     ${agentSection(c.opinions, running)}` : ''}
     ${rest.slice(0, 1).map(turn).join('')}
+    ${k ? `<div class="ig-card pf-card" data-id="${esc(c.id)}"></div>` : ''}
     ${factsSection(c.facts)}
     ${rest.slice(1).map(turn).join('')}
     ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}
     ${PRINT ? '<div class="sub">AI가 공개 자료로 낸 참고용 의견이며 투자 권유가 아닙니다.</div>' : ''}`;
+  paintPerfCard();
 }
 
 $('#cs-form').addEventListener('submit', async (e) => {
@@ -158,4 +161,5 @@ $('#cs-view').addEventListener('click', async (e) => {
   resetConsultView('상담을 삭제했습니다.');
   history.replaceState(null, '', '#consult');
   loadConsultList();
+  loadPerformance();
 });

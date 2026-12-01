@@ -199,6 +199,9 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
   const busy = () => fail(429, `이미 ${MAX_RUNNING}건의 상담을 처리 중입니다. 끝난 뒤 다시 시도하세요.`);
 
   return {
+    // 성적표(performance.mjs)가 읽는 전체 기록
+    records: async () => (await Promise.all((await ids()).map(load))).filter(Boolean),
+
     async init() {
       await mkdir(dir, { recursive: true });
       for (const id of await ids()) {
