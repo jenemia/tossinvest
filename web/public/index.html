@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>토스 주식</title>
-<link rel="stylesheet" href="./style.css">
+<link rel="stylesheet" href="./ui/style.css">
 </head>
 <body>
 <header>
@@ -51,107 +51,12 @@
 
 </main>
 
-<main id="view-analysis" data-view="analysis" hidden>
-  <section class="panel">
-    <h2>종목 분석 리포트</h2>
-    <form id="an-form" class="stock-form" autocomplete="off">
-      <div class="search-box">
-        <input id="an-query" type="search" placeholder="한국·미국 종목명 또는 티커 (예: 삼성전자, 005930, AAPL, 엔비디아)" maxlength="60" required>
-        <ul id="an-suggest" class="suggest" hidden></ul>
-      </div>
-      <div id="an-picked" class="picked" hidden></div>
-      <textarea id="an-notes" rows="2" maxlength="1000" placeholder="특별히 궁금한 점이나 우려 사항 (선택) — 예: 관세 영향, 배당 지속 가능성"></textarea>
-      <div class="form-row">
-        <span class="sub">네이버 금융·야후 파이낸스 데이터에 웹 검색(공시·실적 자료)을 더해 작성하므로 3~10분 걸립니다. 토스 로그인은 필요 없습니다. 창을 닫아도 계속 만들어집니다.</span>
-        <button id="an-submit" type="submit" class="primary">리포트 만들기</button>
-      </div>
-      <div id="an-msg" class="sub"></div>
-    </form>
-  </section>
+<div id="analyst-views"></div>
 
-  <div class="an-layout">
-    <aside class="panel an-list">
-      <h2>리포트 목록</h2>
-      <div id="an-reports" class="list"></div>
-    </aside>
-    <section class="panel an-view" id="an-view">
-      <div class="empty">왼쪽 목록에서 리포트를 고르거나 새로 만드세요.</div>
-    </section>
-  </div>
-</main>
-
-<main id="view-consult" data-view="consult" hidden>
-  <div class="an-layout master-detail">
-    <aside class="panel an-list">
-      <div class="list-head"><h2>상담 목록</h2><button type="button" class="primary" data-open="cs-dialog">+ 새 상담</button></div>
-      <details class="pf-box"><summary>성적표 <span id="cs-perf-line"></span></summary><div id="cs-perf-body"></div></details>
-      <div id="cs-list" class="list"></div>
-    </aside>
-    <section class="panel an-view">
-      <a class="an-back" href="#consult">← 목록</a>
-      <div id="cs-view"><div class="empty">왼쪽 목록에서 상담을 고르거나 새로 시작하세요.</div></div>
-      <form id="cs-follow" hidden>
-        <fieldset id="cs-targets"></fieldset>
-        <textarea id="cs-follow-input" rows="2" maxlength="2000" placeholder="이어서 질문하기 (⌘+Enter 로 보내기)" required></textarea>
-        <div class="form-row"><span id="cs-follow-msg" class="sub"></span><button type="submit" class="primary">보내기</button></div>
-      </form>
-    </section>
-  </div>
-</main>
-
-<main id="view-recommend" data-view="recommend" hidden>
-  <div class="an-layout master-detail">
-    <aside class="panel an-list">
-      <div class="list-head"><h2>추천 기록</h2><button type="button" class="primary" data-open="rc-dialog">+ 새 추천</button></div>
-      <div id="rc-list" class="list"></div>
-    </aside>
-    <section class="panel an-view">
-      <a class="an-back" href="#recommend">← 목록</a>
-      <div id="rc-view"><div class="empty">왼쪽 기록에서 고르거나 새로 추천을 받으세요.</div></div>
-    </section>
-  </div>
-</main>
-
-<dialog id="cs-dialog" class="sheet" aria-labelledby="cs-dialog-title">
-  <div class="sheet-body">
-    <div class="sheet-head"><h2 id="cs-dialog-title">새 상담</h2><button type="button" data-close aria-label="닫기">✕</button></div>
-    <form id="cs-form" class="stock-form" autocomplete="off">
-      <div class="search-box">
-        <input id="cs-query" type="search" placeholder="상담할 종목명 또는 티커 (예: 삼성전자, AAPL)" maxlength="60" required>
-        <ul id="cs-suggest" class="suggest" hidden></ul>
-      </div>
-      <div id="cs-picked" class="picked" hidden></div>
-      <textarea id="cs-question" rows="2" maxlength="2000" placeholder="무엇이 궁금한가요? (선택) — 예: 평단 8만원에 보유 중인데 더 사도 될까요?"></textarea>
-      <div class="form-row">
-        <span class="sub">버핏·그레이엄·멍거·린치·드러켄밀러·서서도트 방식의 AI 위원 6명이 네이버 금융·야후 파이낸스 데이터로 각자 판단하고, 의장 와룡선생이 종합해 답합니다. 사업 내용과 성장 근거가 되는 사업 투자도 웹에서 조사해 보여줍니다(<a href="https://github.com/virattt/ai-hedge-fund" target="_blank" rel="noopener noreferrer">ai-hedge-fund</a> 구조). 보통 몇 분 걸립니다.</span>
-        <button type="submit" class="primary">상담 시작</button>
-      </div>
-      <div id="cs-msg" class="sub"></div>
-    </form>
-    <ul id="cs-members" class="cs-members" aria-label="AI 투자 위원"></ul>
-  </div>
-</dialog>
-
-<dialog id="rc-dialog" class="sheet" aria-labelledby="rc-dialog-title">
-  <div class="sheet-body">
-    <div class="sheet-head"><h2 id="rc-dialog-title">종목 추천 <span class="count">코스피200</span></h2><button type="button" data-close aria-label="닫기">✕</button></div>
-    <div class="stock-form">
-      <div class="form-row">
-        <span class="sub">AI 위원 6명이 코스피200 전 종목의 지표를 보고 각자 후보를 고른 뒤, 모인 후보를 전원이 다시 판단합니다. 앞으로 6~12개월 강할 것으로 보는 종목을 합의 점수순으로 최대 10개 보여줍니다. 직전 달 추천과 달라진 점도 비교합니다. 매달 말일 18시 이후에는 자동으로 발행합니다. 몇 분 걸리고 창을 닫아도 계속 진행합니다.</span>
-        <button id="rc-start" type="button" class="primary">추천 받기</button>
-      </div>
-      <div id="rc-msg" class="sub"></div>
-    </div>
-  </div>
-</dialog>
 
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
+<script src="./ui/shell.js"></script>
 <script src="./app.js"></script>
-<script src="./analysis.js"></script>
-<script src="./avatars.js"></script>
-<script src="./consult-charts.js"></script>
-<script src="./consult.js"></script>
-<script src="./performance.js"></script>
-<script src="./recommend.js"></script>
+<script src="./ui/mount.js"></script>
 </body>
 </html>

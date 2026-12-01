@@ -282,7 +282,7 @@ async function downloadHtml(id) {
   const r = await (await fetch(`./api/reports/${encodeURIComponent(id)}`)).json();
   if (!r.ok) return;
   const rep = r.data;
-  const css = await (await fetch('./style.css')).text();
+  const css = await (await fetch(`${UI_BASE}style.css`)).text();
   const s = rep.summary || {};
   const title = `${s.name || rep.title}${s.ticker ? ` (${s.ticker})` : ''} 분석 리포트`;
   const html = `<!doctype html>
