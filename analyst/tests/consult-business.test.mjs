@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseBusiness, businessText } from '../consult-business.mjs';
-import { AGENTS, loadPersonas } from '../consult.mjs';
+import { parseBusiness, businessText } from '../services/consult-business.mjs';
+import { AGENTS, loadPersonas } from '../services/consult.mjs';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';

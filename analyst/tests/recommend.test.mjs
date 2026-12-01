@@ -4,9 +4,9 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile, readdir, unlink } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { compare, pickBaseline, agentChange, monthOf } from '../recommend-diff.mjs';
-import { dueMonth, shouldPublish } from '../recommend-schedule.mjs';
-import { createRecommendService } from '../recommend.mjs';
+import { compare, pickBaseline, agentChange, monthOf } from '../services/recommend-diff.mjs';
+import { dueMonth, shouldPublish } from '../services/recommend-schedule.mjs';
+import { createRecommendService } from '../services/recommend.mjs';
 
 const at = (iso) => new Date(`${iso}+09:00`);
 

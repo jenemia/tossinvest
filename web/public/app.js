@@ -1,14 +1,7 @@
-// 상대 경로로만 호출한다(Funnel 하위 경로 /stocks/ 에서 동작해야 함).
-const $ = (s) => document.querySelector(s);
-// PDF 인쇄용 화면(pdf.mjs 가 ?print=1 로 연다). 계좌 조회는 하지 않고 style.css 의 .print 규칙을 쓴다.
-const PRINT = new URLSearchParams(location.search).has('print');
-document.documentElement.classList.toggle('print', PRINT);
+// 홈(계좌 조회) 화면. $, esc, num, sign, PRINT 는 ui/shell.js 에서 온다.
 const friendly = (e) => (/no active session|status 40[013]|expired/i.test(e || '') ? '토스증권 로그인 후 표시됩니다' : e);
-const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
 const krw = (v) => (v == null || isNaN(v) ? '-' : Math.round(v).toLocaleString('ko-KR') + '원');
-const num = (v, d = 2) => (v == null || isNaN(v) ? '-' : Number(v).toLocaleString('ko-KR', { maximumFractionDigits: d }));
-const sign = (v) => (v > 0 ? 'up' : v < 0 ? 'down' : '');
 const pct = (v) => (v == null || !isFinite(v) ? '-' : `${v > 0 ? '+' : ''}${v.toFixed(2)}%`);
 const signed = (v, f = krw) => (v == null || isNaN(v) ? '-' : (v > 0 ? '+' : '') + f(v));
 

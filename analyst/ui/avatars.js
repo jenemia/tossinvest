@@ -96,7 +96,7 @@ const characterColor = (id) => (CHARACTERS[id] || CHARACTERS.chair).color;
 
 // mood: bullish | neutral | bearish | abstain | thinking
 // 의장 와룡선생은 사용자가 준 그림(wollong.jpg)을 쓴다. 표정은 바뀌지 않는다.
-const CHAIR_IMAGE = './wollong.jpg';
+const CHAIR_IMAGE = `${UI_BASE}wollong.jpg`;
 
 function avatar(id, { mood = 'neutral', label = '' } = {}) {
   const c = CHARACTERS[id] || CHARACTERS.chair;

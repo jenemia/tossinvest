@@ -12,7 +12,7 @@ import { randomBytes } from 'node:crypto';
 import path from 'node:path';
 import { AGENTS, loadPersonas, parseOpinion, consensusOf, CHAIR_NAME } from './consult.mjs';
 import { chairVoiceGuide } from './consult-voices.mjs';
-import { collectKospi200, tableText, COLUMN_NOTES } from './kospi200.mjs';
+import { collectKospi200, tableText, COLUMN_NOTES } from '../data/kospi200.mjs';
 import { compare, pickBaseline, periodOf, STATUS } from './recommend-diff.mjs';
 import { dueMonth, shouldPublish } from './recommend-schedule.mjs';
 

@@ -5,3 +5,4 @@ web/recommends/
 .DS_Store
 *.log
 .env
+analyst/data-store/
