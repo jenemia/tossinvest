@@ -20,7 +20,7 @@ export const AGENTS = [
 ];
 // 원본에 없어 이 프로젝트가 직접 쓴 페르소나. personas/<id>.txt 전체가 시스템 프롬프트다.
 const OWN_PERSONAS = new Set(['sacerdote']);
-const OWN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'personas');
+const OWN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../personas');
 const SIGN = { bullish: 1, neutral: 0, bearish: -1 };
 const STANCE_AT = 0.25; // 합의 점수가 이 값 이상이면 강세, -값 이하면 약세(원본에는 없는 화면 표시용 기준)
 const MAX_RUNNING = 2;

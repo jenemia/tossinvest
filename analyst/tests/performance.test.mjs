@@ -1,7 +1,7 @@
 // 실행: node --test web/tests/*.test.mjs  (claude·외부 요청 없음)
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { addMonths, closeOn, evaluate, isHit, spearman, markDuplicates, summarize, toTargets, createPerformanceService } from '../performance.mjs';
+import { addMonths, closeOn, evaluate, isHit, spearman, markDuplicates, summarize, toTargets, createPerformanceService } from '../services/performance.mjs';
 
 const bar = (date, close) => ({ date, close });
 const stock = [bar('2026-01-02', 100), bar('2026-01-30', 105), bar('2026-02-02', 110), bar('2026-02-27', 120)];

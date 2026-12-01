@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { createConsultService, AGENTS, parseRoute } from '../consult.mjs';
+import { createConsultService, AGENTS, parseRoute } from '../services/consult.mjs';
 
 // day 가 클수록 나중에 요청한 상담
 const record = (day, symbol, extra = {}) => ({
