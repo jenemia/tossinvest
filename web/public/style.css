@@ -141,6 +141,9 @@ button.danger { color: var(--up); }
 /* ── 종목 상담 ── */
 .cs-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
 .cs-head .rb-name { font-size: 18px; }
+.cs-dates { display: flex; gap: 6px; overflow-x: auto; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.cs-dates a { flex: none; display: flex; align-items: center; gap: 6px; padding: 7px 10px; color: var(--muted); text-decoration: none; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-bottom: 3px solid transparent; }
+.cs-dates a[aria-current="page"] { color: var(--fg); border-bottom-color: var(--accent); }
 .cs-turn { margin: 14px 0; }
 .cs-turn.user { background: var(--accent); color: #fff; border-radius: 16px 16px 4px 16px; padding: 10px 14px; white-space: pre-wrap; overflow-wrap: anywhere; width: fit-content; max-width: 85%; margin-left: auto; }
 .cs-turn.assistant { display: flex; gap: 10px; align-items: flex-start; }
@@ -338,7 +341,7 @@ button.danger { color: var(--up); }
 .print { color-scheme: light; --bg: #f4f5f7; --fg: #191f28; --muted: #6b7684; --card: #fff; --line: #e5e8eb; --s1: #7a5af8; --s2: #0f9d76; --flat: #8b95a1; }
 .print * { -webkit-print-color-adjust: exact; print-color-adjust: exact; animation: none !important; }
 .print body { padding: 0; background: #fff; font-size: 12.5px; }
-.print body > header, .print footer, .print .an-list, .print .an-back, .print .report-actions, .print #cs-follow, .print .rc-actions, .print .cs-tip { display: none !important; }
+.print body > header, .print footer, .print .an-list, .print .an-back, .print .report-actions, .print #cs-follow, .print .rc-actions, .print .cs-tip, .print .cs-dates { display: none !important; }
 .print .an-layout { display: block; }
 .print .an-view { padding: 0; margin: 0; }
 .print .report { max-width: none; }

@@ -42,13 +42,18 @@ async function downloadPdf(button, url) {
   }
 }
 
+const consultBadge = (x) => (x.status === 'running' ? '<span class="badge run">답변 중</span>' : x.status === 'error' ? '<span class="badge avoid">실패</span>' : '');
+
+// 같은 종목의 상담을 요청 날짜별 탭으로 오간다(최신이 왼쪽)
+const dateTabs = (history, activeId) => (history.length > 1 ? `<nav class="cs-dates" aria-label="상담 날짜">${history.map((h) => `<a href="#consult/${esc(h.id)}"${h.id === activeId ? ' aria-current="page"' : ''}>${fmtDate(h.createdAt)}${consultBadge(h)}</a>`).join('')}</nav>` : '');
+
 async function loadConsultList() {
   const r = await request('./api/consults');
   const el = $('#cs-list');
   if (!r.ok) { el.innerHTML = '<div class="err">목록을 불러오지 못했습니다</div>'; return; }
-  el.innerHTML = r.data.length ? r.data.map((x) => `<a class="item report-item${x.id === consultId ? ' active' : ''}" href="#consult/${esc(x.id)}">
-    <span>${esc(x.title)}<small>${esc(x.symbol || '')} · ${fmtDate(x.createdAt)}</small></span>
-    <span>${x.status === 'running' ? '<span class="badge run">답변 중</span>' : x.status === 'error' ? '<span class="badge avoid">실패</span>' : stanceBadge(x.stance)}</span>
+  el.innerHTML = r.data.length ? r.data.map((x) => `<a class="item report-item${x.ids.includes(consultId) ? ' active' : ''}" href="#consult/${esc(x.id)}">
+    <span>${esc(x.title)}<small>${esc(x.symbol || '')} · ${fmtDate(x.createdAt)}${x.ids.length > 1 ? ` · ${x.ids.length}회` : ''}</small></span>
+    <span>${consultBadge(x) || stanceBadge(x.stance)}</span>
   </a>`).join('') : '<div class="empty">아직 상담이 없습니다</div>';
 }
 
@@ -81,10 +86,10 @@ async function openConsult(id) {
   if (!r.ok) { resetConsultView(r.error); return; }
   const c = r.data;
   // 바뀐 게 없으면 다시 그리지 않는다(읽는 중 화면이 흔들리지 않게)
-  const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts), Boolean(c.business)].join(':');
+  const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts), Boolean(c.business), ...c.history.map((h) => `${h.id}/${h.status}`)].join(':');
   if (consultShown?.id !== id || consultShown.key !== key) {
     if (consultShown?.id === id && c.status !== 'running') { loadConsultList(); loadPerformance(); }
-    consultShown = { id, key };
+    consultShown = { id, key, history: c.history };
     renderConsult(c);
   }
   $('#cs-follow').hidden = !c.consensus;
@@ -108,6 +113,7 @@ function renderConsult(c) {
     <div class="cs-head">
       <div><div class="rb-name">${esc(c.title)}</div><div class="sub">${esc(c.symbol || '')} · ${fmtDate(c.createdAt)}${c.dataAt ? ` · 데이터 기준 ${fmtDate(c.dataAt)}` : ''}</div></div>
     </div>
+    ${dateTabs(c.history, c.id)}
     ${running ? `<div class="running"><div class="spinner"></div><div>${STAGE[c.stage] || '처리 중'}…</div></div>` : ''}
     ${businessSection(c.business)}
     ${turn(first)}
@@ -154,13 +160,22 @@ $('#cs-view').addEventListener('click', async (e) => {
   if (pdf) return downloadPdf(pdf, `./api/consults/${encodeURIComponent(consultId)}/pdf`);
   if (!e.target.closest('button[data-act="delete"]')) return;
   const id = consultId;
-  if (!confirm('이 상담을 삭제할까요? 되돌릴 수 없습니다.')) return;
+  const { history: dates = [] } = consultShown?.id === id ? consultShown : {};
+  const date = dates.find((h) => h.id === id)?.createdAt;
+  if (!confirm(`${date ? `${fmtDate(date)} 상담` : '이 상담'}을 삭제할까요? 되돌릴 수 없습니다.`)) return;
   const r = await request(`./api/consults/${encodeURIComponent(id)}`, { method: 'DELETE' });
   if (!r.ok) { alert(r.error); return; }
+  loadPerformance();
+  // 같은 종목의 상담이 남아 있으면 그중 최신 날짜를 보여준다
+  const next = dates.find((h) => h.id !== id)?.id;
+  if (next) {
+    history.replaceState(null, '', `#consult/${next}`);
+    showConsult(next);
+    return;
+  }
   consultId = undefined;
   showDetail('consult', false);
   resetConsultView('상담을 삭제했습니다.');
   history.replaceState(null, '', '#consult');
   loadConsultList();
-  loadPerformance();
 });

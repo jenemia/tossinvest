@@ -71,6 +71,9 @@ export function consensusOf(opinions) {
   };
 }
 
+// 같은 종목의 상담은 화면에서 한 항목으로 묶는다. 종목코드를 아직 모르면 묶지 않는다.
+const groupKey = (c) => c.symbol || c.input?.symbol || c.id;
+
 const today = () => new Date().toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' });
 
 const agentPrompt = (target, ctx) => `Company: ${target}
@@ -140,6 +143,9 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
   }
 
   const ids = async () => (await readdir(dir).catch(() => [])).filter((f) => f.endsWith('.json')).map((f) => f.slice(0, -5)).sort().reverse();
+
+  // 최신순 전체 기록
+  const records = async () => (await Promise.all((await ids()).map(load))).filter(Boolean);
 
   // 의장 답변 한 번. 첫 답변과 추가 질문이 같이 쓴다.
   async function answer(c) {
@@ -225,7 +231,7 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
 
   return {
     // 성적표(performance.mjs)가 읽는 전체 기록
-    records: async () => (await Promise.all((await ids()).map(load))).filter(Boolean),
+    records,
 
     async init() {
       await mkdir(dir, { recursive: true });
@@ -267,15 +273,27 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
       const c = await load(id);
       if (!c) return fail(404, '상담을 찾을 수 없습니다');
       const { context, ...data } = c; // 참고 데이터 원문은 보내지 않고, 인포그래픽에 쓸 숫자만 뽑아 보낸다
-      return { code: 200, body: { ok: true, data: { ...data, facts: factsOf(context) } } };
+      const history = (await records()).filter((x) => groupKey(x) === groupKey(c))
+        .map((x) => ({ id: x.id, createdAt: x.createdAt, status: x.status, stance: x.consensus?.stance }));
+      return { code: 200, body: { ok: true, data: { ...data, history, facts: factsOf(context) } } };
     },
 
+    // 종목당 한 항목. 가장 최근에 요청한 상담이 대표이고, 그 요청 시각 순으로 놓는다.
     async list() {
-      const items = await Promise.all((await ids()).slice(0, 100).map(load));
-      return { code: 200, body: { ok: true, data: items.filter(Boolean).map((c) => ({
-        id: c.id, title: c.title, symbol: c.symbol || c.input?.symbol, status: c.status,
-        stance: c.consensus?.stance, createdAt: c.createdAt,
-      })) } };
+      const groups = new Map();
+      for (const c of await records()) {
+        const key = groupKey(c);
+        if (!groups.has(key)) groups.set(key, []);
+        groups.get(key).push(c);
+      }
+      return { code: 200, body: { ok: true, data: [...groups.values()].slice(0, 100).map((group) => {
+        const [c] = group;
+        return {
+          id: c.id, title: c.title, symbol: c.symbol || c.input?.symbol,
+          status: group.some((x) => x.status === 'running') ? 'running' : c.status,
+          stance: c.consensus?.stance, createdAt: c.createdAt, ids: group.map((x) => x.id),
+        };
+      }) } };
     },
 
     async remove(id) {
