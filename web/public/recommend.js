@@ -61,8 +61,9 @@ const verdictRow = (o) => `<li>${avatar(o.id, { mood: moodOf(o) })}<div><b>${esc
   ${o.abstained ? '<span class="badge">기권</span>' : `${stanceBadge(o.signal)} <small>확신도 ${Math.round(o.confidence)}</small>`}
   <p>${esc(o.reasoning)}</p></div></li>`;
 
+// PDF 에는 마우스를 올릴 수 없으므로 고른 이유를 글로 쓴다
 const pickers = (x) => (x.pickedBy.length
-  ? `<span class="sub">후보로 올린 위원</span>${x.pickedBy.map((p) => `<span class="rc-picker" data-tip="${esc(p.reason)}">${avatar(p.id, { mood: 'bullish' })}${esc(shortName(p.id))}</span>`).join('')}`
+  ? `<span class="sub">후보로 올린 위원</span>${x.pickedBy.map((p) => `<span class="rc-picker" data-tip="${esc(p.reason)}">${avatar(p.id, { mood: 'bullish' })}${esc(shortName(p.id))}${PRINT ? `<small>${esc(p.reason)}</small>` : ''}</span>`).join('')}`
   : '<span class="sub">이번에 고른 위원은 없고, 지난 추천 종목이라 다시 판단했습니다</span>');
 
 // 위원 의견 변화 한 칸: "버핏 중립 → 강세". 강세↔약세로 뒤바뀐 경우는 따로 표시한다.
@@ -129,7 +130,7 @@ function renderRecommend(c) {
   const failed = c.scouts.filter((s) => s.error);
   const statusOf = new Map((c.comparison?.items || []).map((x) => [x.symbol, x.status]));
   $('#rc-view').innerHTML = `
-    <div class="report-actions"><button type="button" data-act="delete" class="danger"${running ? ' disabled' : ''}>삭제</button></div>
+    <div class="report-actions">${pdfButton(c.status === 'done')}<button type="button" data-act="delete" class="danger"${running ? ' disabled' : ''}>삭제</button></div>
     <div class="cs-head"><div><div class="rb-name">${c.monthly ? `${c.monthly.slice(0, 4)}년 ${monthName(c.monthly)} 정기 추천` : `${fmtDate(c.createdAt)} 추천`}</div>
       <div class="sub">${c.universe ? `코스피200 ${c.universe.rows}/${c.universe.total}종목 분석 → 후보 ${c.candidates.length || '-'}종목 → 추천 ${c.status === 'done' ? top.length : '-'}종목 · 데이터 기준 ${fmtDate(c.dataAt)}` : ''}</div>
       ${c.universe?.skipped.length ? `<div class="sub">데이터를 못 받아 뺀 종목: ${esc(c.universe.skipped.join(', '))}</div>` : ''}
@@ -149,6 +150,7 @@ function renderRecommend(c) {
         <td class="n">${x.consensus ? `${x.consensus.bullish}/${x.consensus.neutral}/${x.consensus.bearish}` : '-'}</td>
         <td>${x.pickedBy.map((p) => esc(shortName(p.id))).join(', ') || '지난 추천 재검토'}</td></tr>`).join('')}</tbody></table></div></details>` : ''}
     ${c.status === 'done' ? '<div class="sub">AI가 공개 지표만으로 낸 참고용 의견이며 투자 권유가 아닙니다. 과거 성과로 검증한 방법이 아닙니다.</div>' : ''}`;
+  if (PRINT) $('#rc-view').querySelectorAll('details').forEach((d) => { d.open = true; }); // 접힌 의견·후보 표도 PDF 에 넣는다
   recommendData = c;
 }
 let recommendData;
@@ -175,6 +177,8 @@ $('#rc-view').addEventListener('click', async (e) => {
     $('#cs-question').focus();
     return;
   }
+  const pdf = e.target.closest('button[data-act="pdf"]');
+  if (pdf) return downloadPdf(pdf, `./api/recommends/${encodeURIComponent(recommendId)}/pdf`);
   if (!e.target.closest('button[data-act="delete"]')) return;
   const id = recommendId;
   if (!confirm('이 추천 기록을 삭제할까요? 되돌릴 수 없습니다.')) return;

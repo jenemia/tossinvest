@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createConsultService } from './consult.mjs';
 import { createRecommendService } from './recommend.mjs';
+import { pdfName, printToPdf } from './pdf.mjs';
 import { timeseriesUrl, usBalanceSheet } from './usfinance.mjs';
 
 const HOST = '127.0.0.1';
@@ -389,6 +390,35 @@ async function handleRecommends(req, res, id) {
   res.writeHead(405).end();
 }
 
+// ───────── 상담·추천 PDF (pdf.mjs) ─────────
+let printing = 0; // Chrome 을 동시에 많이 띄우지 않는다
+
+// GET /api/consults/:id/pdf, GET /api/recommends/:id/pdf
+async function handlePdf(res, kind, id) {
+  const { code, body } = await (kind === 'consults' ? consults : recommends).get(id);
+  if (!body.ok) return json(res, code, body);
+  const c = body.data;
+  const ready = kind === 'consults' ? c.status !== 'running' && c.consensus : c.status === 'done';
+  if (!ready) return json(res, 409, { ok: false, error: '결과가 완성된 뒤에 PDF 를 받을 수 있습니다' });
+  if (printing >= MAX_RUNNING) return json(res, 429, { ok: false, error: '다른 PDF 를 만드는 중입니다. 잠시 뒤 다시 시도하세요.' });
+  const tab = kind === 'consults' ? 'consult' : 'recommend';
+  const name = kind === 'consults' ? pdfName(['종목상담', c.title, c.symbol], c.createdAt)
+    : pdfName(['종목추천', c.monthly && `${c.monthly}_정기`], c.createdAt);
+  printing++;
+  try {
+    const buf = await printToPdf(`http://${HOST}:${PORT}/?print=1#${tab}/${c.id}`);
+    res.writeHead(200, {
+      'content-type': 'application/pdf', 'cache-control': 'no-store', 'content-length': buf.length,
+      'content-disposition': `attachment; filename="${tab}-${c.id}.pdf"; filename*=UTF-8''${encodeURIComponent(name)}`,
+    }).end(buf);
+  } catch (e) {
+    console.log(`PDF 생성 실패(${tab}/${c.id}): ${e.message.split('\n')[0]}`);
+    json(res, 500, { ok: false, error: 'PDF 를 만들지 못했습니다. 서버 로그를 확인하세요.' });
+  } finally {
+    printing--;
+  }
+}
+
 // ───────── HTTP ─────────
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
@@ -396,6 +426,9 @@ const json = (res, code, v) => res.writeHead(code, { 'content-type': 'applicatio
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://x');
+
+  const pm = url.pathname.match(/^\/api\/(consults|recommends)\/([\w-]+)\/pdf$/);
+  if (pm && req.method === 'GET') return handlePdf(res, pm[1], pm[2]);
 
   const cm = url.pathname.match(/^\/api\/consults(?:\/([\w-]+)(\/messages)?)?$/);
   if (cm) return handleConsults(req, res, cm[1], Boolean(cm[2]));

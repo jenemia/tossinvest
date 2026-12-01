@@ -1,5 +1,8 @@
 // 상대 경로로만 호출한다(Funnel 하위 경로 /stocks/ 에서 동작해야 함).
 const $ = (s) => document.querySelector(s);
+// PDF 인쇄용 화면(pdf.mjs 가 ?print=1 로 연다). 계좌 조회는 하지 않고 style.css 의 .print 규칙을 쓴다.
+const PRINT = new URLSearchParams(location.search).has('print');
+document.documentElement.classList.toggle('print', PRINT);
 const friendly = (e) => (/no active session|status 40[013]|expired/i.test(e || '') ? '토스증권 로그인 후 표시됩니다' : e);
 const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 
@@ -124,6 +127,8 @@ async function load(fresh = false) {
 }
 
 $('#refresh').addEventListener('click', () => load(true));
-load();
-// 화면이 보일 때만 1분마다 갱신
-setInterval(() => { if (!document.hidden && currentTab() === 'home') load(); }, 60_000);
+if (!PRINT) {
+  load();
+  // 화면이 보일 때만 1분마다 갱신
+  setInterval(() => { if (!document.hidden && currentTab() === 'home') load(); }, 60_000);
+}

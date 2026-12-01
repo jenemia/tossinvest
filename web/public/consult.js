@@ -21,6 +21,27 @@ async function request(url, options) {
 }
 const post = (url, body) => request(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
 
+// 서버가 만든 PDF 를 받아 저장한다(상담·추천 공용). 몇 초 걸리고 실패 이유를 보여줘야 해서 링크 대신 fetch 를 쓴다.
+const pdfButton = (ready) => (ready ? '<button type="button" data-act="pdf">PDF 다운로드</button>' : '');
+async function downloadPdf(button, url) {
+  const label = button.textContent;
+  button.disabled = true; button.textContent = 'PDF 만드는 중…';
+  try {
+    const r = await fetch(url, { cache: 'no-store' });
+    if (!r.ok) throw new Error((await r.json().catch(() => null))?.error || 'PDF 를 만들지 못했습니다');
+    const encoded = r.headers.get('content-disposition')?.match(/filename\*=UTF-8''([^;]+)/)?.[1];
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(await r.blob());
+    a.download = encoded ? decodeURIComponent(encoded) : 'result.pdf';
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60_000);
+  } catch (e) {
+    alert(e instanceof TypeError ? '서버에 연결할 수 없습니다' : e.message);
+  } finally {
+    button.disabled = false; button.textContent = label;
+  }
+}
+
 async function loadConsultList() {
   const r = await request('./api/consults');
   const el = $('#cs-list');
@@ -82,7 +103,7 @@ function renderConsult(c) {
   // 위원 판단이 시작된 뒤에만 지도·카드를 그린다
   const convened = c.opinions.length || (running && c.stage === 'agents');
   view.innerHTML = `
-    <div class="report-actions"><button type="button" data-act="delete" class="danger"${running ? ' disabled' : ''}>삭제</button></div>
+    <div class="report-actions">${pdfButton(!running && k)}<button type="button" data-act="delete" class="danger"${running ? ' disabled' : ''}>삭제</button></div>
     <div class="cs-head">
       <div><div class="rb-name">${esc(c.title)}</div><div class="sub">${esc(c.symbol || '')} · ${fmtDate(c.createdAt)}${c.dataAt ? ` · 데이터 기준 ${fmtDate(c.dataAt)}` : ''}</div></div>
     </div>
@@ -93,7 +114,8 @@ function renderConsult(c) {
     ${rest.slice(0, 1).map(turn).join('')}
     ${factsSection(c.facts)}
     ${rest.slice(1).map(turn).join('')}
-    ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}`;
+    ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}
+    ${PRINT ? '<div class="sub">AI가 공개 자료로 낸 참고용 의견이며 투자 권유가 아닙니다.</div>' : ''}`;
 }
 
 $('#cs-form').addEventListener('submit', async (e) => {
@@ -124,6 +146,8 @@ $('#cs-follow-input').addEventListener('keydown', (e) => {
 });
 
 $('#cs-view').addEventListener('click', async (e) => {
+  const pdf = e.target.closest('button[data-act="pdf"]');
+  if (pdf) return downloadPdf(pdf, `./api/consults/${encodeURIComponent(consultId)}/pdf`);
   if (!e.target.closest('button[data-act="delete"]')) return;
   const id = consultId;
   if (!confirm('이 상담을 삭제할까요? 되돌릴 수 없습니다.')) return;
