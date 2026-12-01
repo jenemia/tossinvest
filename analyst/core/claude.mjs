@@ -1,9 +1,16 @@
 // claude CLI 실행. 상담·추천·리포트가 모두 이 함수를 거친다.
 import { spawn } from 'node:child_process';
 import { cfg } from '../config.mjs';
+import { createLimiter } from './limiter.mjs';
+
+// 서버 전체에서 동시에 뜨는 claude 프로세스 수. 상담 한 건이 위원 6명을 병렬로 부르므로 여유를 둔다.
+const limiter = createLimiter(cfg.MAX_PROCS);
+export const claudeLoad = limiter.stats;
 
 // tools: 쓸 수 있는 내장 도구(빈 배열이면 도구 없음). allowed: 허용 규칙(기본은 tools 그대로).
-export function runClaude(prompt, { tools = [], allowed = tools, addDir, system, cwd } = {}) {
+export const runClaude = (prompt, options) => limiter.run(() => spawnClaude(prompt, options));
+
+function spawnClaude(prompt, { tools = [], allowed = tools, addDir, system, cwd } = {}) {
   return new Promise((resolve) => {
     const args = ['-p', prompt, '--output-format', 'json', '--no-session-persistence',
       '--tools', tools.join(','), '--setting-sources', '', '--strict-mcp-config'];
