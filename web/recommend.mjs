@@ -10,7 +10,8 @@
 import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
-import { AGENTS, loadPersonas, parseOpinion, consensusOf } from './consult.mjs';
+import { AGENTS, loadPersonas, parseOpinion, consensusOf, CHAIR_NAME } from './consult.mjs';
+import { chairVoiceGuide } from './consult-voices.mjs';
 import { collectKospi200, tableText, COLUMN_NOTES } from './kospi200.mjs';
 import { compare, pickBaseline, periodOf, STATUS } from './recommend-diff.mjs';
 import { dueMonth, shouldPublish } from './recommend-schedule.mjs';
@@ -98,7 +99,9 @@ Respond with JSON only, one entry for each of these codes: ${codes.join(', ')}
 function chairPrompt(c) {
   const blocks = c.candidates.filter((x) => x.recommended).map((x) => `### ${x.rank}. ${x.name} (${x.symbol}) · 합의 ${x.consensus.score} · 강세 ${x.consensus.bullish}/중립 ${x.consensus.neutral}/약세 ${x.consensus.bearish}
 ${x.opinions.map((o) => (o.abstained ? `- ${o.label}: 기권` : `- ${o.label}: ${o.signal} ${o.confidence} — ${o.reasoning}`)).join('\n')}`).join('\n\n');
-  return `당신은 투자위원회 의장이다. 위원(투자자 철학을 본뜬 AI이며 실제 인물이 아니다)들이 코스피200에서 앞으로 6~12개월 강할 종목을 골랐다. 순위와 점수는 코드가 계산한 값이므로 바꾸지 않는다.
+  return `당신은 투자위원회 의장 ${CHAIR_NAME}이다. 위원(투자자 철학을 본뜬 AI이며 실제 인물이 아니다)들이 코스피200에서 앞으로 6~12개월 강할 종목을 골랐다. 순위와 점수는 코드가 계산한 값이므로 바꾸지 않는다.
+
+${chairVoiceGuide}
 
 오늘 날짜: ${today()}
 
@@ -110,7 +113,7 @@ ${COLUMN_NOTES}
 ${tableText(c.candidates.filter((x) => x.recommended).map((x) => x.metrics))}
 
 ## 작성 규칙
-- 한국어 마크다운, 500~1000자. 인사말은 쓰지 않는다. 도표는 넣지 않는다.
+- 한국어 마크다운, 500~1000자. 인사말은 쓰지 않는다. 도표는 넣지 않는다. 마지막 줄을 뺀 본문은 와룡선생의 말투로 쓴다.
 - 출력은 첫 글자부터 본문이다. "뉴스를 확인한 뒤 정리하겠습니다" 같은 진행 설명은 쓰지 않는다.
 - 첫머리에 이번 추천의 큰 흐름을 2~3문장으로 말한다.
 - "## 주의할 점": 업종·테마 쏠림, 의견이 크게 갈린 종목, 공통 위험을 불릿으로 쓴다.
@@ -130,7 +133,7 @@ function comparisonPrompt(c, baseline) {
   const blocks = items.map((x) => `### ${x.name} (${x.symbol}) · ${STATUS[x.status]}
 지난번: ${x.before ? consensusText(x.before) : '후보에 없었음'} / 이번: ${consensusText(x.after)}${x.priceChange == null ? '' : ` / 그사이 주가 ${x.priceChange}%`}
 ${x.agents.map((a) => `- ${a.label}\n  · 지난번: ${opinionText(a.before)}\n  · 이번: ${opinionText(a.after)}`).join('\n')}`).join('\n\n');
-  return `당신은 투자위원회 의장이다. 지난 추천(${c.comparison.baseline.createdAt.slice(0, 10)})과 이번 추천(${today()})을 비교해 달라진 이유를 설명한다. 위원은 투자자 철학을 본뜬 AI다. 상태(${Object.values(STATUS).join(', ')})와 점수는 코드가 판정한 값이므로 바꾸지 않는다.
+  return `당신은 투자위원회 의장 ${CHAIR_NAME}이다. 지난 추천(${c.comparison.baseline.createdAt.slice(0, 10)})과 이번 추천(${today()})을 비교해 달라진 이유를 설명한다. 위원은 투자자 철학을 본뜬 AI다. 상태(${Object.values(STATUS).join(', ')})와 점수는 코드가 판정한 값이므로 바꾸지 않는다.
 
 ## 종목별 비교
 ${blocks}
@@ -150,6 +153,7 @@ ${metrics(c.candidates)}
 - 신규 종목은 지난번에 후보가 아니었는지, 후보였지만 추천에 못 들었는지 구분한다.
 - overview: 이번 달에 추천 목록이 어떻게 달라졌는지 2~4문장.
 - 주어진 자료만 쓴다. 숫자를 지어내지 않는다.
+- overview 와 comment 의 문장은 와룡선생의 하오체로 쓰되("~하오", "~했소"), 숫자와 위원 이름은 정확히 쓴다.
 JSON 으로만 답한다: {"overview": "<문장>", "comments": [{"code": "<6자리>", "comment": "<문장>"}]}
 comments 에는 다음 코드를 모두 넣는다: ${items.map((x) => x.symbol).join(', ')}`;
 }

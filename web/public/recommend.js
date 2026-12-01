@@ -1,6 +1,6 @@
 // 종목 추천 화면. app.js 의 $, esc, num, sign, analysis.js 의 markdown, fmtDate, currentTab,
 // avatars.js·consult-charts.js 의 avatar, MEMBERS, STANCE, stanceBadge, signedFixed, consult.js 의 request, post, consultSearch 를 같이 쓴다.
-const RC_STAGE = { data: '코스피200 전 종목의 지표를 모으는 중', scout: '위원들이 전 종목에서 후보를 고르는 중', review: '위원 전원이 후보를 다시 판단하는 중', chair: '의장이 결과를 정리하고 최근 뉴스를 확인하는 중', compare: '지난 추천과 달라진 점을 정리하는 중' };
+const RC_STAGE = { data: '코스피200 전 종목의 지표를 모으는 중', scout: '위원들이 전 종목에서 후보를 고르는 중', review: '위원 전원이 후보를 다시 판단하는 중', chair: '와룡선생이 결과를 정리하고 최근 뉴스를 확인하는 중', compare: '지난 추천과 달라진 점을 정리하는 중' };
 // 키는 recommend-diff.mjs 의 STATUS 와 같다: [이름, 배지 색]
 const RC_STATUS = {
   kept: ['추천 유지', 'hold'], new: ['신규 추천', 'run'], bearish: ['약세 전환', 'avoid'], neutral: ['중립 전환', 'hold'],
@@ -138,8 +138,8 @@ function renderRecommend(c) {
     </div></div>
     ${running ? progress(c) : ''}
     ${c.status === 'error' ? `<div class="err">추천 실패: ${esc(c.error)}</div>` : ''}
-    ${c.summary ? `<div class="cs-turn assistant">${avatar('chair', { label: '의장' })}<div class="cs-answer"><b class="cs-speaker">의장</b><article class="report">${markdown(c.summary)}</article></div></div>` : ''}
-    ${c.summaryError ? `<div class="err">의장 요약 실패(순위는 유효합니다): ${esc(c.summaryError)}</div>` : ''}
+    ${c.summary ? `<div class="cs-turn assistant">${avatar('chair', { label: '와룡선생' })}<div class="cs-answer"><b class="cs-speaker">와룡선생</b><article class="report">${markdown(c.summary)}</article></div></div>` : ''}
+    ${c.summaryError ? `<div class="err">와룡선생 요약 실패(순위는 유효합니다): ${esc(c.summaryError)}</div>` : ''}
     ${comparisonSection(c)}
     ${c.status === 'done' && !top.length ? '<div class="empty">이번에는 위원 합의가 강세인 종목이 없습니다. 아래에서 후보별 판단을 볼 수 있습니다.</div>' : ''}
     ${top.length ? `<h2>추천 종목 <small class="sub">합의 점수순 (-1 약세 ~ +1 강세)</small></h2><div class="rc-cards">${top.map((x) => stockCard(x, statusOf.get(x.symbol))).join('')}</div>` : ''}

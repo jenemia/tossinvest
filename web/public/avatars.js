@@ -81,8 +81,8 @@ const CHARACTERS = {
       + line('M39 29 Q38 25 41 23', 1.6, '#8a6446') + line('M47 27 Q58 31 66 27', 1.4, '#8a6446')
       + cheeks + expression(mood, { brow: '#4d3422', browWidth: 2.8 }),
   },
-  chair: { // 의장은 실존 인물이 아닌 부엉이
-    color: '#5b6b8c',
+  chair: { // 의장 와룡선생. 그림은 CHAIR_IMAGE 를 쓰고, 여기서는 구분색만 쓴다(draw 는 쓰이지 않음)
+    color: '#2f8f8b',
     draw: () => suit('#3a4660') + tie('#c79a3b')
       + shape('M24 38 L26 16 L42 27 Q50 24 58 27 L74 16 L76 38 Q82 76 50 78 Q18 76 24 38 Z', '#a9794f')
       + oval(39, 48, 13, 13, '#fdf3e1') + oval(61, 48, 13, 13, '#fdf3e1')
@@ -95,8 +95,14 @@ const CHARACTERS = {
 const characterColor = (id) => (CHARACTERS[id] || CHARACTERS.chair).color;
 
 // mood: bullish | neutral | bearish | abstain | thinking
+// 의장 와룡선생은 사용자가 준 그림(wollong.jpg)을 쓴다. 표정은 바뀌지 않는다.
+const CHAIR_IMAGE = './wollong.jpg';
+
 function avatar(id, { mood = 'neutral', label = '' } = {}) {
   const c = CHARACTERS[id] || CHARACTERS.chair;
   const a11y = label ? `role="img" aria-label="${esc(label)} 캐릭터"` : 'aria-hidden="true"';
-  return `<svg class="avatar" viewBox="0 0 100 100" ${a11y} style="--who:${c.color}"><circle class="avatar-bg" cx="50" cy="50" r="48"/><g style="clip-path:circle(48px at 50px 50px) view-box">${c.draw(mood)}</g><circle class="avatar-ring" cx="50" cy="50" r="48"/></svg>`;
+  const art = id === 'chair'
+    ? `<image href="${CHAIR_IMAGE}" x="0" y="0" width="100" height="100" preserveAspectRatio="xMidYMid slice" style="clip-path:circle(48px at 50px 50px) view-box"/>`
+    : `<g style="clip-path:circle(48px at 50px 50px) view-box">${c.draw(mood)}</g>`;
+  return `<svg class="avatar" viewBox="0 0 100 100" ${a11y} style="--who:${c.color}"><circle class="avatar-bg" cx="50" cy="50" r="48"/>${art}<circle class="avatar-ring" cx="50" cy="50" r="48"/></svg>`;
 }

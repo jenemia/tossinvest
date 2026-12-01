@@ -362,7 +362,7 @@ async function handleConsults(req, res, id, isMessage) {
     let b;
     try { b = await readBody(req, 16384); } catch { return json(res, 400, { ok: false, error: '잘못된 요청' }); }
     const question = str(b.question, 2000);
-    if (isMessage) return question ? send(await consults.ask(id, question)) : json(res, 400, { ok: false, error: '질문을 입력하세요' });
+    if (isMessage) return question ? send(await consults.ask(id, question, b.to)) : json(res, 400, { ok: false, error: '질문을 입력하세요' });
     const input = stockInput(b);
     if (!input.query && !input.symbol) return json(res, 400, { ok: false, error: '종목을 입력하세요' });
     return send(await consults.create(input, question || '지금 이 종목을 어떻게 보나요?'));

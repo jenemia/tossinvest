@@ -91,6 +91,7 @@
       <a class="an-back" href="#consult">← 목록</a>
       <div id="cs-view"><div class="empty">왼쪽 목록에서 상담을 고르거나 새로 시작하세요.</div></div>
       <form id="cs-follow" hidden>
+        <fieldset id="cs-targets"></fieldset>
         <textarea id="cs-follow-input" rows="2" maxlength="2000" placeholder="이어서 질문하기 (⌘+Enter 로 보내기)" required></textarea>
         <div class="form-row"><span id="cs-follow-msg" class="sub"></span><button type="submit" class="primary">보내기</button></div>
       </form>
@@ -122,7 +123,7 @@
       <div id="cs-picked" class="picked" hidden></div>
       <textarea id="cs-question" rows="2" maxlength="2000" placeholder="무엇이 궁금한가요? (선택) — 예: 평단 8만원에 보유 중인데 더 사도 될까요?"></textarea>
       <div class="form-row">
-        <span class="sub">버핏·그레이엄·멍거·린치·드러켄밀러·서서도트 방식의 AI 위원 6명이 네이버 금융·야후 파이낸스 데이터로 각자 판단한 뒤 답합니다. 사업 내용과 성장 근거가 되는 사업 투자도 웹에서 조사해 보여줍니다(<a href="https://github.com/virattt/ai-hedge-fund" target="_blank" rel="noopener noreferrer">ai-hedge-fund</a> 구조). 보통 몇 분 걸립니다.</span>
+        <span class="sub">버핏·그레이엄·멍거·린치·드러켄밀러·서서도트 방식의 AI 위원 6명이 네이버 금융·야후 파이낸스 데이터로 각자 판단하고, 의장 와룡선생이 종합해 답합니다. 사업 내용과 성장 근거가 되는 사업 투자도 웹에서 조사해 보여줍니다(<a href="https://github.com/virattt/ai-hedge-fund" target="_blank" rel="noopener noreferrer">ai-hedge-fund</a> 구조). 보통 몇 분 걸립니다.</span>
         <button type="submit" class="primary">상담 시작</button>
       </div>
       <div id="cs-msg" class="sub"></div>
