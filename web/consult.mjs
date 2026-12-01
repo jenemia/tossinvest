@@ -5,7 +5,9 @@
 import { readFile, writeFile, readdir, mkdir, unlink } from 'node:fs/promises';
 import { randomBytes } from 'node:crypto';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { factsOf } from './consult-facts.mjs';
+import { businessPrompt, parseBusiness, businessText } from './consult-business.mjs';
 
 export const AGENTS = [
   ['buffett', '워런 버핏', '해자·장기 보유'],
@@ -13,7 +15,11 @@ export const AGENTS = [
   ['munger', '찰리 멍거', '우량 기업·적정 가격'],
   ['lynch', '피터 린치', '성장 대비 가격(PEG)'],
   ['druckenmiller', '스탠리 드러켄밀러', '실적 변곡점'],
+  ['sacerdote', '알렉스 서서도트', '성장주 S커브'],
 ];
+// 원본에 없어 이 프로젝트가 직접 쓴 페르소나. personas/<id>.txt 전체가 시스템 프롬프트다.
+const OWN_PERSONAS = new Set(['sacerdote']);
+const OWN_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), 'personas');
 const SIGN = { bullish: 1, neutral: 0, bearish: -1 };
 const STANCE_AT = 0.25; // 합의 점수가 이 값 이상이면 강세, -값 이하면 약세(원본에는 없는 화면 표시용 기준)
 const MAX_RUNNING = 2;
@@ -22,6 +28,7 @@ const MAX_TURNS = 30;
 // 원본 파일의 get_system_prompt() 가 돌려주는 삼중따옴표 문자열만 꺼낸다.
 export async function loadPersonas(dir) {
   return Promise.all(AGENTS.map(async ([id, label, style]) => {
+    if (OWN_PERSONAS.has(id)) return { id, label, style, system: (await readFile(path.join(OWN_DIR, `${id}.txt`), 'utf8')).trim() };
     const src = await readFile(path.join(dir, `${id}.py`), 'utf8');
     const system = src.match(/def get_system_prompt\(self\)[^\n]*\n\s*return """([\s\S]*?)"""/)?.[1];
     if (!system) throw new Error(`${id}.py 에서 프롬프트를 찾지 못했습니다`);
@@ -89,6 +96,7 @@ function chairPrompt(c, history, question) {
     ? `- ${o.label}: 기권 (${o.reasoning})`
     : `- ${o.label}: ${o.signal}, 확신도 ${o.confidence} — ${o.reasoning}`)).join('\n');
   const k = c.consensus;
+  const business = businessText(c.business);
   return `당신은 투자위원회 의장이다. 투자자 에이전트들의 의견을 바탕으로 개인 투자자의 종목 상담에 답한다. 에이전트들은 공개된 투자 철학을 본뜬 AI이며 실제 인물이 아니다.
 
 상담 종목: ${c.target}
@@ -102,7 +110,7 @@ ${opinions}
 
 ## 참고 데이터 (네이버 금융·야후 파이낸스, ${c.dataAt})
 ${c.context}
-${history.length ? `\n## 지금까지의 상담\n${history.map((m) => `[${m.role === 'user' ? '질문' : '답변'}] ${m.text}`).join('\n\n')}\n` : ''}
+${business ? `\n${business}\n` : ''}${history.length ? `\n## 지금까지의 상담\n${history.map((m) => `[${m.role === 'user' ? '질문' : '답변'}] ${m.text}`).join('\n\n')}\n` : ''}
 ## 이번 질문
 ${question}
 
@@ -154,6 +162,18 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
     await save(c).catch(() => {});
   }
 
+  // 사업 조사. 실패해도 상담은 시세·재무 데이터만으로 계속한다.
+  async function research(c) {
+    const r = await runClaude(businessPrompt(c.target, today()), { tools: ['WebSearch', 'WebFetch'] });
+    c.cost = (c.cost || 0) + (r.cost || 0);
+    try {
+      if (!r.ok) throw new Error(r.error);
+      return parseBusiness(r.text);
+    } catch (e) {
+      return { error: e.message };
+    }
+  }
+
   async function convene(c) {
     const personas = await loadPersonas(personaDir).catch((e) => {
       throw new Error(`ai-hedge-fund 프롬프트를 읽지 못했습니다(vendor/ai-hedge-fund 확인): ${e.message}`);
@@ -168,13 +188,18 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
     c.context = ctx.text;
     c.dataAt = new Date().toISOString();
 
+    c.stage = 'business';
+    await save(c);
+    c.business = await research(c);
+
     c.stage = 'agents';
     await save(c);
+    const material = [ctx.text, businessText(c.business)].filter(Boolean).join('\n\n');
     // 원본과 같이 에이전트마다 따로 호출한다(서로의 의견을 보지 않음). 도구 없이 주어진 데이터만 본다.
     // 호출·파싱 실패는 중립이 아니라 기권으로 처리한다.
     const results = await Promise.all(personas.map(async (a) => {
       const base = { id: a.id, label: a.label, style: a.style };
-      const r = await runClaude(agentPrompt(c.target, ctx.text), { tools: [], system: a.system });
+      const r = await runClaude(agentPrompt(c.target, material), { tools: [], system: a.system });
       c.cost = (c.cost || 0) + (r.cost || 0);
       let o;
       try {

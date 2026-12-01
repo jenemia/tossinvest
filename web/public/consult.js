@@ -1,5 +1,5 @@
 // 종목 상담 화면. app.js 의 $, esc 와 analysis.js 의 markdown, stockSearch, fmtDate, currentTab 을 같이 쓴다.
-const STAGE = { data: '시세·재무 데이터를 모으는 중', agents: '위원들이 각자 판단하는 중', chair: '답변을 정리하는 중' };
+const STAGE = { data: '시세·재무 데이터를 모으는 중', business: '사업 내용과 투자 계획을 조사하는 중', agents: '위원들이 각자 판단하는 중', chair: '답변을 정리하는 중' };
 
 const consultSearch = stockSearch('cs');
 
@@ -81,7 +81,7 @@ async function openConsult(id) {
   if (!r.ok) { resetConsultView(r.error); return; }
   const c = r.data;
   // 바뀐 게 없으면 다시 그리지 않는다(읽는 중 화면이 흔들리지 않게)
-  const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts)].join(':');
+  const key = [c.status, c.stage, c.opinions.length, c.messages.length, Boolean(c.facts), Boolean(c.business)].join(':');
   if (consultShown?.id !== id || consultShown.key !== key) {
     if (consultShown?.id === id && c.status !== 'running') { loadConsultList(); loadPerformance(); }
     consultShown = { id, key };
@@ -114,6 +114,7 @@ function renderConsult(c) {
     ${agentSection(c.opinions, running)}` : ''}
     ${rest.slice(0, 1).map(turn).join('')}
     ${k ? `<div class="ig-card pf-card" data-id="${esc(c.id)}"></div>` : ''}
+    ${businessSection(c.business)}
     ${factsSection(c.facts)}
     ${rest.slice(1).map(turn).join('')}
     ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}

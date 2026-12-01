@@ -240,6 +240,15 @@ button.danger { color: var(--up); }
 .k-verdict { --k: var(--fg); } .k-positive { --k: var(--up); } .k-negative { --k: var(--down); }
 .k-evidence { --k: var(--flat); } .k-condition { --k: var(--s1); } .k-limit { --k: #c98a12; }
 
+.cs-business { margin: 0 0 18px; overflow-wrap: anywhere; }
+.cs-business h2 small { font-weight: 400; margin-left: 6px; }
+.cs-business > h3 { font-size: 13px; margin: 14px 0 8px; }
+.cs-business > .ig-card + .ig-card, .cs-business .ig-grid + .ig-card { margin-top: 10px; }
+.cs-business .ig-card { font-size: 13px; }
+.cs-business p { margin: 6px 0; }
+.cs-business ul { margin: 6px 0 0; padding-left: 18px; }
+.cs-business li { margin: 4px 0; }
+.cs-tags { display: flex; gap: 6px; margin-bottom: 6px; }
 .cs-facts { margin: 0 0 18px; }
 .cs-facts h2 small { font-weight: 400; margin-left: 6px; }
 .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; }
@@ -334,7 +343,7 @@ button.danger { color: var(--up); }
 .print .an-view { padding: 0; margin: 0; }
 .print .report { max-width: none; }
 .print .report h2, .print .report h3, .print .report h4, .print h2, .print .ig-card h3 { break-after: avoid; }
-.print .ig-card, .print .cs-summary, .print .rc-card, .print .rc-diff li, .print .point, .print .rc-verdicts li, .print .fig, .print tr { break-inside: avoid; }
+.print .ig-card, .print .cs-invest, .print .cs-summary, .print .rc-card, .print .rc-diff li, .print .point, .print .rc-verdicts li, .print .fig, .print tr { break-inside: avoid; }
 /* 종이에는 가로 스크롤이 없으므로 표를 줄바꿈한다 */
 .print .table-wrap { overflow: visible; }
 .print table { white-space: normal; }

@@ -4,6 +4,7 @@
 const MEMBERS = [
   ['buffett', '워런 버핏', '해자·장기 보유'], ['graham', '벤저민 그레이엄', '안전마진'], ['munger', '찰리 멍거', '우량 기업·적정 가격'],
   ['lynch', '피터 린치', '성장 대비 가격(PEG)'], ['druckenmiller', '스탠리 드러켄밀러', '실적 변곡점'],
+  ['sacerdote', '알렉스 서서도트', '성장주 S커브'],
 ];
 const STANCE = { bullish: ['강세', 'buy', '▲'], neutral: ['중립', 'hold', '●'], bearish: ['약세', 'avoid', '▼'] };
 const stanceBadge = (s) => (STANCE[s] ? `<span class="badge ${STANCE[s][1]}">${STANCE[s][2]} ${STANCE[s][0]}</span>` : '');
@@ -37,7 +38,8 @@ function verdictPanel(k) {
 
 // ───────── 위원별 의견 지도: 방향 × 확신도 ─────────
 function opinionMap(byId, running) {
-  const rows = MEMBERS.map(([id, label]) => {
+  // 끝난 상담은 의견이 있는 위원만(위원이 늘기 전의 상담)
+  const rows = MEMBERS.filter(([id]) => running || byId[id]).map(([id, label]) => {
     const o = byId[id];
     const v = o && !o.abstained ? SIGN[o.signal] * o.confidence : null;
     const text = !o ? (running ? '생각 중…' : '의견 없음') : o.abstained ? '기권' : `${STANCE[o.signal][0]} ${Math.round(o.confidence)}`;
@@ -207,6 +209,35 @@ function factsSection(f) {
     <h2>종목 한눈에 보기 <small class="sub">상담 시작 시점의 네이버 금융·야후 파이낸스 데이터</small></h2>
     ${tiles ? `<div class="stats stats-top">${tiles}</div>` : ''}
     <div class="ig-grid">${charts}</div>
+  </section>`;
+}
+
+// ───────── 사업 내용·사업 투자 ─────────
+// 값은 consult-business.mjs 가 검증한 것(출처는 http·https 만). 사업 조사가 없던 예전 상담에는 그리지 않는다.
+const sourceLink = (s) => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`;
+
+const investmentCard = (x) => `<article class="ig-card cs-invest">
+  <div class="cs-tags">${[x.category, x.status].filter(Boolean).map((t) => `<span class="badge">${esc(t)}</span>`).join('')}</div>
+  <h3>${esc(x.title)}</h3>
+  <div class="sub">금액 ${esc(x.amount || '확인 불가')} · ${esc(x.period || '시점 확인 불가')}</div>
+  <p>${esc(x.detail)}</p>
+  <p><b>성장 근거</b> ${esc(x.growth)}</p>
+  <div class="sub">출처: ${x.sources.map(sourceLink).join(' · ')}</div>
+</article>`;
+
+function businessSection(b) {
+  if (!b) return '';
+  if (b.error) return `<section class="cs-business"><h2>사업 내용과 성장 투자</h2><div class="sub">사업 조사에 실패해 시세·재무 데이터만으로 판단했습니다 (${esc(b.error)})</div></section>`;
+  const markets = (b.markets || []).map((m) => `<li><b>${esc(m.name)}</b> ${esc(m.adoption)}<div class="sub">출처: ${m.sources.map(sourceLink).join(' · ')}</div></li>`).join('');
+  const segments = b.segments.map((s) => `<li><b>${esc(s.name)}</b> <span class="sub">${esc(s.share)}</span><br>${esc(s.description)}</li>`).join('');
+  return `<section class="cs-business">
+    <h2>사업 내용과 성장 투자 <small class="sub">상담 시작 시점의 AI 웹 조사 · 중요한 내용은 출처에서 확인하세요</small></h2>
+    <div class="ig-card"><h3>사업 요약</h3><p>${esc(b.summary)}</p>${segments ? `<ul>${segments}</ul>` : ''}</div>
+    ${markets ? `<div class="ig-card"><h3>성장 시장과 보급 단계</h3><ul>${markets}</ul></div>` : ''}
+    <h3>성장 가능성의 근거가 되는 사업 투자</h3>
+    ${b.investments.length ? `<div class="ig-grid">${b.investments.map(investmentCard).join('')}</div>` : '<div class="sub">출처를 확인한 투자 내용이 없습니다.</div>'}
+    ${b.risks.length ? `<div class="ig-card"><h3>투자가 성과를 못 낼 수 있는 이유</h3><ul>${b.risks.map((r) => `<li>${esc(r)}</li>`).join('')}</ul></div>` : ''}
+    ${b.limits?.length ? `<div class="sub">조사의 한계: ${b.limits.map(esc).join(' ')}</div>` : ''}
   </section>`;
 }
 

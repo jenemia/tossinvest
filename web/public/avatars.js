@@ -74,6 +74,13 @@ const CHARACTERS = {
       + line('M33 58 Q35 66 40 70', 1.2, 'rgba(120,80,60,.45)') + line('M67 58 Q65 66 60 70', 1.2, 'rgba(120,80,60,.45)')
       + expression(mood, { brow: '#6f675d', browWidth: 3 }),
   },
+  sacerdote: { // 옆가르마를 탄 짙은 갈색 머리, 노타이
+    color: '#7f8f2f',
+    draw: (mood) => suit('#2b3445') + line('M42 79 L50 90 L58 79', 1.6) + head('#f3c3a0', 22.5, 26)
+      + shape('M27 49 Q22 22 50 22 Q79 21 73 49 Q70 36 65 32 Q52 38 39 29 Q36 38 29 40 Z', '#5b3d28')
+      + line('M39 29 Q38 25 41 23', 1.6, '#8a6446') + line('M47 27 Q58 31 66 27', 1.4, '#8a6446')
+      + cheeks + expression(mood, { brow: '#4d3422', browWidth: 2.8 }),
+  },
   chair: { // 의장은 실존 인물이 아닌 부엉이
     color: '#5b6b8c',
     draw: () => suit('#3a4660') + tie('#c79a3b')
