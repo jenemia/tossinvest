@@ -108,13 +108,13 @@ function renderConsult(c) {
     <div class="cs-head">
       <div><div class="rb-name">${esc(c.title)}</div><div class="sub">${esc(c.symbol || '')} · ${fmtDate(c.createdAt)}${c.dataAt ? ` · 데이터 기준 ${fmtDate(c.dataAt)}` : ''}</div></div>
     </div>
-    ${turn(first)}
     ${running ? `<div class="running"><div class="spinner"></div><div>${STAGE[c.stage] || '처리 중'}…</div></div>` : ''}
+    ${businessSection(c.business)}
+    ${turn(first)}
     ${convened ? `<div class="cs-summary${k ? '' : ' single'}">${k ? verdictPanel(k) : ''}${opinionMap(byId, running)}</div>
     ${agentSection(c.opinions, running)}` : ''}
     ${rest.slice(0, 1).map(turn).join('')}
     ${k ? `<div class="ig-card pf-card" data-id="${esc(c.id)}"></div>` : ''}
-    ${businessSection(c.business)}
     ${factsSection(c.facts)}
     ${rest.slice(1).map(turn).join('')}
     ${c.status === 'error' ? `<div class="err">상담 실패: ${esc(c.error)}</div>` : ''}
