@@ -1,7 +1,4 @@
 vendor/
-web/reports/
-web/consults/
-web/recommends/
 .DS_Store
 *.log
 .env

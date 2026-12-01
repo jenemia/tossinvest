@@ -32,7 +32,7 @@ WebView                   ┘  /ui/  분석 화면(JS·CSS), /ui/?k=<토큰> →
 - 환경변수: `PORT`(4220) `DATA_DIR`(`analyst/data-store`) `PERSONA_DIR` `DIAGRAM_SKILL` `CLAUDE` `REPORT_MODEL` `MAX_PROCS` `MAX_RUNNING` `RECOMMEND_AUTO=off` `ANALYST_TOKEN_FILE`. web 쪽은 `ANALYST_URL`(기본 `http://127.0.0.1:4220`).
 - 자동 실행: `analyst/launchd/com.sean.analyst.plist` 를 `~/Library/LaunchAgents/` 에 복사해 `launchctl bootstrap gui/$(id -u) …` 로 등록한다. `USER`·`LOGNAME` 환경변수가 없으면 claude 가 키체인 로그인을 못 찾는다.
 - 다른 서비스에서 쓰기: swingbot 같은 자동매매는 이 서버의 결과를 **참고 정보·로그로만** 쓴다(주문 판단에 자동 연결하지 않는다. 안전 게이트 유지).
-- 시험: `node --test analyst/tests/*.test.mjs`. 기존 `web/{consults,recommends,reports}/` 는 전환 때 복사하고 남겨둔 백업이며 더는 쓰이지 않는다.
+- 시험: `node --test analyst/tests/*.test.mjs`. 데이터는 `analyst/data-store/{consults,recommends,reports}/` 에 저장된다(git 에는 올리지 않음).
 
 ## 1. 웹 로그인 (필수, 직접 실행)
 
