@@ -10,10 +10,10 @@ description: 미국 상장 종목의 부채비율, D/E, 유동비율, 잉여현�
 저장소 루트에서 실행한다. 로그인과 API 키가 필요 없다.
 
 ```bash
-node web/usfinance.mjs AAPL          # 여러 개: node web/usfinance.mjs AAPL MSFT BRK.B
+node analyst/data/usfinance.mjs AAPL          # 여러 개: node analyst/data/usfinance.mjs AAPL MSFT BRK.B
 ```
 
-연간 최대 4개, 분기(3개월) 최대 5개 표와 최근 12개월 FCF, FCF 수익률, 연간 FCF 성장률이 나온다. 대시보드의 주식분석·종목 상담 탭도 같은 코드(`web/usfinance.mjs`)를 쓴다. **비율을 직접 다시 계산하지 말고 출력값을 쓴다.** 계산 방식을 바꿀 때는 스킬이 아니라 이 파일을 고친다.
+연간 최대 4개, 분기(3개월) 최대 5개 표와 최근 12개월 FCF, FCF 수익률, 연간 FCF 성장률이 나온다. 대시보드의 주식분석·종목 상담 탭도 같은 코드(`analyst/data/usfinance.mjs`)를 쓴다. **비율을 직접 다시 계산하지 말고 출력값을 쓴다.** 계산 방식을 바꿀 때는 스킬이 아니라 이 파일을 고친다.
 
 ## 데이터 출처
 
