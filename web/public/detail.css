@@ -1,6 +1,45 @@
 #positions tr.pick { cursor: pointer; }
 #positions button.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; }
-#stock-detail h3 { margin: 16px 0 6px; font-size: 14px; }
-.sd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+#view-stock h2 { margin: 0 0 8px; }
+.sd-back { display: inline-block; margin-bottom: 10px; color: var(--accent); text-decoration: none; font-weight: 600; }
+#sd-summary { margin-top: 10px; }
+.sd-lines { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr)); gap: 8px; align-items: start; }
+.sd-line { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; overflow-wrap: anywhere; }
+.sd-line.off { opacity: .55; }
+.sd-line-head { display: flex; align-items: center; gap: 8px; }
+.sd-line-head > b { flex: 1; min-width: 0; }
+.sd-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg); color: var(--muted); border: 1px solid transparent; white-space: nowrap; }
+.sd-pill.met { background: var(--fg); color: var(--card); }
+.sd-pill.unmet { background: transparent; border-color: var(--line); }
+.sd-switch { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.sd-switch input { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; margin: 0; cursor: pointer; }
+.sd-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
+.sd-switch input:checked { background: var(--accent); }
+.sd-switch input:checked::after { left: 16px; }
+.sd-meter { position: relative; height: 8px; border-radius: 4px; background: var(--bg); margin-top: 8px; }
+.sd-meter i { display: block; height: 100%; border-radius: 4px; background: #8b95a1; }
+.sd-meter i.met { background: var(--accent); }
+.sd-meter em { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--fg); }
+.sd-nums { font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
+.sd-line details { margin-top: 6px; font-size: 13px; }
+.sd-line ul { margin: 6px 0 0; padding-left: 16px; }
+.sd-line li { margin-bottom: 6px; }
+.sd-line li small, .sd-row small { white-space: pre-line; display: block; color: var(--muted); }
 .sd-row { border-bottom: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
-.sd-row small { display: block; color: var(--muted); }
+.sd-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.sd-chips a { font-size: 12px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--line); color: var(--accent); text-decoration: none; }
+.sd-cta { display: inline-block; border-radius: 8px; text-decoration: none; }
+.sd-chart { margin: 0 0 12px; max-width: 480px; }
+.sd-chart figcaption { font-size: 12px; color: var(--muted); }
+.sd-chart svg { width: 100%; height: auto; display: block; font-variant-numeric: tabular-nums; }
+.sd-chart rect { fill: var(--accent); }
+.sd-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2; }
+.sd-chart circle { fill: var(--accent); stroke: var(--card); stroke-width: 2; }
+.sd-chart rect.est, .sd-chart circle.est { opacity: .4; }
+.sd-chart line { stroke-width: 1.5; stroke-dasharray: 5 4; }
+.sd-chart line.add { stroke: var(--up); }
+.sd-chart line.reduce { stroke: var(--down); }
+.sd-chart text { font-size: 11px; fill: var(--muted); }
+.sd-chart text.value { fill: var(--fg); }
+.sd-chart text.rule { font-size: 10px; paint-order: stroke; stroke: var(--card); stroke-width: 3px; }
+.sd-texts { font-size: 13px; margin-top: 6px; }

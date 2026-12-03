@@ -6,6 +6,7 @@ import { mkdir, readFile, writeFile, chmod } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import path from 'node:path';
+import os from 'node:os';
 import { cfg } from './config.mjs';
 import { runClaude, claudeLoad } from './core/claude.mjs';
 import { getJSON, searchStocks, financeTable, marketContext } from './data/market.mjs';
@@ -46,7 +47,17 @@ const authorized = (req) => {
 };
 
 // ───────── 서비스 ─────────
+// 상담이 끝나면 조건 감시(watch/)에 종목코드만 알린다. 감시 서버가 없으면 하루 한 번 확인이 처리한다.
+async function tellWatch(c) {
+  const symbol = c.target?.symbol;
+  if (!symbol) return;
+  try {
+    const token = (await readFile(process.env.WATCH_TOKEN_FILE || path.join(os.homedir(), '.config/tosswatch/token'), 'utf8')).trim();
+    await fetch(`${process.env.WATCH_URL || 'http://127.0.0.1:4230'}/api/hook/refresh`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify({ symbol }), signal: AbortSignal.timeout(5_000) });
+  } catch (e) { console.log(`조건 감시 알림 실패: ${e.message}`); }
+}
 const consults = createConsultService({
+  onDone: tellWatch,
   dir: CONSULT_DIR, personaDir: cfg.PERSONA_DIR, marketContext,
   runClaude: (prompt, opts) => runClaude(prompt, { ...opts, cwd: CONSULT_DIR }),
 });

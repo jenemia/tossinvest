@@ -108,9 +108,26 @@ async function toAnalyst(req, res, url, upstreamPath, { auth }) {
 }
 
 // ───────── 조건 감시(watch/) 조회 ─────────
-// 읽기만 넘긴다. 조건 수정·주문 승인은 이 서버(휴대폰에서도 열림)에서 할 수 없다.
+// 조회와 알림 켜고 끄기만 넘긴다. 조건 수정·주문 반영·주문 승인은 이 서버(휴대폰에서도 열림)에서 할 수 없다.
 const WATCH_URL = (process.env.WATCH_URL || 'http://127.0.0.1:4230').replace(/\/$/, '');
 const WATCH_TOKEN_FILE = process.env.WATCH_TOKEN_FILE || path.join(os.homedir(), '.config/tosswatch/token');
+
+async function watchHook(url, body) {
+  const token = (await readFile(WATCH_TOKEN_FILE, 'utf8')).trim();
+  const r = await fetch(`${WATCH_URL}/api/hook/${url}`, { method: 'POST', headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10_000) });
+  return r.json();
+}
+
+// 잔고의 종목 목록이 바뀌면 감시 서버에 알린다. 새 종목인지는 감시 서버가 가린다.
+let heldKey = null;
+function noticeHoldings(r) {
+  const list = Array.isArray(r.data) ? r.data : r.data?.positions || r.data?.items;
+  if (!r.ok || !Array.isArray(list)) return;
+  const key = list.map((p) => p.symbol).sort().join(',');
+  if (key === heldKey) return;
+  heldKey = key;
+  watchHook('refresh', {}).catch((e) => { heldKey = null; console.log(`조건 감시 알림 실패: ${e.message}`); });
+}
 
 async function watchDetail(res, symbol) {
   try {
@@ -143,6 +160,19 @@ const server = http.createServer(async (req, res) => {
     return json(res, 200, login.status());
   }
 
+  // 알림 켜고 끄기. 전용 헤더가 없으면 거절해 다른 사이트에서 부르지 못하게 한다.
+  const t = url.pathname.match(/^\/api\/watch\/([A-Za-z0-9.-]{1,20})\/alert$/);
+  if (t && req.method === 'POST') {
+    if (!req.headers['x-watch-toggle']) return json(res, 403, { ok: false, error: '허용되지 않은 요청입니다' });
+    try {
+      const { key, on } = JSON.parse(await readRaw(req, 1024));
+      return json(res, 200, await watchHook(`alert/${t[1]}`, { key, on }));
+    } catch (e) {
+      console.log(`알림 설정 실패: ${e.message}`);
+      return json(res, 200, { ok: false, error: '알림 설정을 바꾸지 못했습니다' });
+    }
+  }
+
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
 
   const w = url.pathname.match(/^\/api\/watch\/([A-Za-z0-9.-]{1,20})$/);
@@ -152,7 +182,9 @@ const server = http.createServer(async (req, res) => {
   if (m) {
     if (!QUERIES[m[1]]) { res.writeHead(404).end(); return; }
     if (url.searchParams.has('fresh')) cache.delete(m[1]);
-    return json(res, 200, await query(m[1]));
+    const result = await query(m[1]);
+    if (m[1] === 'positions') noticeHoldings(result);
+    return json(res, 200, result);
   }
 
   const rel = url.pathname === '/' ? 'index.html' : url.pathname.slice(1);
