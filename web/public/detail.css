@@ -1,0 +1,6 @@
+#positions tr.pick { cursor: pointer; }
+#positions button.link { background: none; border: 0; padding: 0; font: inherit; color: inherit; cursor: pointer; text-align: left; text-decoration: underline dotted; }
+#stock-detail h3 { margin: 16px 0 6px; font-size: 14px; }
+.sd-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.sd-row { border-bottom: 1px solid var(--line); padding: 8px 0; overflow-wrap: anywhere; }
+.sd-row small { display: block; color: var(--muted); }

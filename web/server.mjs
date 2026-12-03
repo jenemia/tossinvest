@@ -107,6 +107,23 @@ async function toAnalyst(req, res, url, upstreamPath, { auth }) {
   }
 }
 
+// ───────── 조건 감시(watch/) 조회 ─────────
+// 읽기만 넘긴다. 조건 수정·주문 승인은 이 서버(휴대폰에서도 열림)에서 할 수 없다.
+const WATCH_URL = (process.env.WATCH_URL || 'http://127.0.0.1:4230').replace(/\/$/, '');
+const WATCH_TOKEN_FILE = process.env.WATCH_TOKEN_FILE || path.join(os.homedir(), '.config/tosswatch/token');
+
+async function watchDetail(res, symbol) {
+  try {
+    const token = (await readFile(WATCH_TOKEN_FILE, 'utf8')).trim();
+    const r = await fetch(`${WATCH_URL}/api/readonly/${symbol}`, { headers: { authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    json(res, 200, await r.json());
+  } catch (e) {
+    console.log(`조건 감시 조회 실패: ${e.message}`);
+    json(res, 200, { ok: false, error: '조건 감시 서버에 연결할 수 없습니다' });
+  }
+}
+
 // ───────── HTTP ─────────
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml' };
 
@@ -127,6 +144,9 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
+
+  const w = url.pathname.match(/^\/api\/watch\/([A-Za-z0-9.-]{1,20})$/);
+  if (w) return watchDetail(res, w[1]);
 
   const m = url.pathname.match(/^\/api\/([a-z]+)$/);
   if (m) {

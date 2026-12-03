@@ -55,6 +55,12 @@ http.createServer(async (req, res) => {
       const [name, type] = FILES[url.pathname];
       return res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }).end(await readFile(path.join(env.ROOT, 'ui', name)));
     }
+    // 조회 전용: web 서버가 Bearer 토큰으로 읽는다. Bearer 는 이 GET 에만 통하고 저장·승인에는 쓸 수 없다.
+    const ro = url.pathname.match(/^\/api\/readonly\/([\w.-]+)$/);
+    if (ro && req.method === 'GET') {
+      if (!isToken(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1])) return json(res, 401, { ok: false, error: '인증이 필요합니다' });
+      return json(res, 200, { ok: true, data: service.detail(ro[1]) });
+    }
     if (!authorized(req)) return json(res, 401, { ok: false, error: '인증이 필요합니다. README 의 접속 명령을 사용하세요.' });
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, { ok: true, data: await view() });
     if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) return res.writeHead(405).end();
