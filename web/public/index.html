@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>토스 주식</title>
 <link rel="stylesheet" href="./ui/style.css">
+<link rel="stylesheet" href="./login.css">
 </head>
 <body>
 <header>
@@ -21,9 +22,13 @@
 <main id="view-home" data-view="home">
 
 <section id="login" class="notice" hidden>
-  <strong>토스증권 로그인이 필요합니다.</strong>
-  <p>맥미니 터미널에서 <code>tossctl auth login --phone</code> 을 실행하고 토스 앱 알림을 승인하세요. <b>이 기기 로그인 유지</b>까지 승인해야 세션이 오래 유지됩니다.</p>
-  <p class="sub" id="login-detail"></p>
+  <strong>토스증권 인증이 필요합니다.</strong> <span class="sub" id="login-detail"></span>
+  <p id="login-step"></p>
+  <div class="login-actions">
+    <button id="login-start" type="button" class="primary">인증</button>
+    <a id="login-open" class="primary" target="_blank" rel="noopener noreferrer" hidden>토스 앱 열기</a>
+    <button id="login-cancel" type="button" hidden>취소</button>
+  </div>
 </section>
 
 <section class="cards" id="summary"></section>
@@ -56,6 +61,7 @@
 
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
 <script src="./ui/shell.js"></script>
+<script src="./login.js"></script>
 <script src="./app.js"></script>
 <script src="./ui/mount.js"></script>
 </body>

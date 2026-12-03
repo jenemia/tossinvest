@@ -1,0 +1,3 @@
+.login-actions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.login-actions button, .login-actions a { padding: 9px 18px; border-radius: 8px; text-decoration: none; }
+.login-letter { font-size: 22px; padding: 0 4px; color: var(--accent); }

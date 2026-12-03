@@ -1,5 +1,5 @@
 // 토스증권 조회 전용 웹 서비스. tossctl 을 읽기 명령만 화이트리스트로 호출한다.
-// 주문·변경 명령은 절대 호출하지 않는다(대시보드에서 실거래 불가).
+// 주문·변경 명령은 절대 호출하지 않는다(대시보드에서 실거래 불가). 조회 외에는 휴대폰 인증(login.mjs)만 실행한다.
 // 종목 상담·추천·주식분석은 이 서버가 하지 않는다: 분석 서버(analyst/)에 요청을 넘기는 프록시만 둔다.
 // 분석 화면(JS·CSS)도 analyst 의 /ui/ 를 그대로 전달해서, 어느 앱에서든 같은 에이전트·보고서 형식을 쓴다.
 import http from 'node:http';
@@ -8,6 +8,7 @@ import { readFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createLogin } from './login.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4210);
@@ -62,6 +63,10 @@ async function cached(key, ttl, fn) {
 
 const query = (id) => cached(id, QUERIES[id][1], () => runTossctl(QUERIES[id][0]));
 
+// 인증이 끝나면 로그아웃 상태로 저장된 조회 결과를 버린다.
+const login = createLogin({ bin: TOSSCTL, onDone: () => cache.clear() });
+for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { login.cancel(); process.exit(0); });
+
 // ───────── 분석 서버로 전달 ─────────
 const json = (res, code, v) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(v));
 
@@ -112,6 +117,14 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname.startsWith('/ui/') && req.method === 'GET') return toAnalyst(req, res, url, url.pathname, { auth: false });
 
   if (ANALYST_API.test(url.pathname)) return toAnalyst(req, res, url, url.pathname.replace(/^\/api\//, '/v1/'), { auth: true });
+
+  // 휴대폰 인증: GET 상태, POST 시작, DELETE 취소. 전용 헤더가 없으면 거절해 다른 사이트에서 부르지 못하게 한다.
+  if (url.pathname === '/api/login') {
+    if (!req.headers['x-toss-login']) return json(res, 403, { step: 'failed', error: '허용되지 않은 요청입니다' });
+    if (req.method === 'POST') login.start();
+    else if (req.method === 'DELETE') login.cancel();
+    return json(res, 200, login.status());
+  }
 
   if (req.method !== 'GET') { res.writeHead(405).end(); return; }
 

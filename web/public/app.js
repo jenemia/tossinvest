@@ -104,9 +104,7 @@ async function load(fresh = false) {
   if (busy) return;
   busy = true; $('#refresh').disabled = true;
   const status = await api('status', fresh);
-  const active = status.ok && status.data?.active && !status.data?.expired;
-  $('#login').hidden = active;
-  if (!active) $('#login-detail').textContent = status.ok ? (status.data?.expired ? '세션이 만료되었습니다.' : '저장된 세션이 없습니다.') : status.error;
+  showLogin(status); // login.js
 
   const [summary, positions, index, fx, orders] = await Promise.all(
     ['summary', 'positions', 'index', 'fx', 'pending'].map((id) => api(id, fresh)));

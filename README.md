@@ -34,7 +34,14 @@ WebView                   ┘  /ui/  분석 화면(JS·CSS), /ui/?k=<토큰> →
 - 다른 서비스에서 쓰기: swingbot 같은 자동매매는 이 서버의 결과를 **참고 정보·로그로만** 쓴다(주문 판단에 자동 연결하지 않는다. 안전 게이트 유지).
 - 시험: `node --test analyst/tests/*.test.mjs`. 데이터는 `analyst/data-store/{consults,recommends,reports}/` 에 저장된다(git 에는 올리지 않음).
 
-## 1. 웹 로그인 (필수, 직접 실행)
+## 1. 웹 로그인 (필수)
+
+대시보드 **홈**에 뜨는 **인증** 버튼을 누른다 → **토스 앱 열기** → 화면에 나온 글자 선택 → **이 기기 로그인 유지**까지 승인. 세션이 끊어지면 버튼이 다시 나타난다. 링크는 5분 동안 쓸 수 있다.
+
+- 코드: `web/login.mjs`(`tossctl auth login --link` 실행), `web/public/login.js`. 시험: `node --test web/tests/*.test.mjs`
+- Claude Code 에서는 `toss-login` 스킬이 같은 링크를 만들어 준다.
+
+터미널에서 직접 할 때:
 
 ```bash
 tossctl auth login --phone      # 이름·생년월일·휴대폰 입력 → 토스 앱 승인 → "이 기기 로그인 유지"까지 승인
@@ -42,7 +49,7 @@ tossctl auth status             # Session: active 확인
 tossctl account summary         # 첫 조회
 ```
 
-QR 로그인은 `tossctl auth login`. 세션이 만료되면 대시보드에 로그인 안내가 뜨고, 같은 명령으로 다시 로그인한다.
+QR 로그인은 `tossctl auth login`.
 
 ## 2. 공식 Open API 키 연결 (선택, 권장)
 
