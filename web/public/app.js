@@ -69,8 +69,9 @@ function renderPositions(r) {
     const prevVal = (p.market_value || 0) - (p.daily_profit_loss || 0);
     const dRate = prevVal && p.daily_profit_loss != null ? (p.daily_profit_loss / prevVal) * 100 : null;
     const usd = p.current_price_usd ? ` <small>$${num(p.current_price_usd)}</small>` : '';
-    return `<tr>
-      <td class="name">${esc(p.name || p.symbol)}<small>${esc(p.symbol)}</small></td>
+    const code = String(p.symbol || '').replace(/^A(?=[0-9A-Z]{6}$)/, ''); // 상담·감시에서 쓰는 종목코드
+    return `<tr class="pick" data-symbol="${esc(code)}" data-name="${esc(p.name || p.symbol)}">
+      <td class="name"><button type="button" class="link">${esc(p.name || p.symbol)}</button><small>${esc(p.symbol)}</small></td>
       <td class="n">${num(p.quantity, 6)}</td>
       <td class="n">${krw(p.average_price)}</td>
       <td class="n">${krw(p.current_price)}${usd}</td>

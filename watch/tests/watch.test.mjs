@@ -135,5 +135,7 @@ test('충족 알림과 제안은 한 번만 만든다', async () => {
   await service.run();
   await service.run();
   assert.equal(notes.length, 2); // 조건 충족 1 + 승인 대기 1
+  assert.equal(service.detail('071970').alerts.length, 2);
+  assert.equal(service.detail('000000').alerts.length, 0);
   assert.equal(service.state().proposals.filter((p) => p.status === 'pending').length, 1);
 });

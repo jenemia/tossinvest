@@ -6,6 +6,7 @@
 <title>토스 주식</title>
 <link rel="stylesheet" href="./ui/style.css">
 <link rel="stylesheet" href="./login.css">
+<link rel="stylesheet" href="./detail.css">
 </head>
 <body>
 <header>
@@ -58,11 +59,21 @@
 
 <div id="analyst-views"></div>
 
+<dialog id="stock-detail" class="sheet" aria-labelledby="sd-title">
+  <div class="sheet-body">
+    <div class="sd-head"><h2 id="sd-title"></h2><button type="button" data-close>닫기</button></div>
+    <h3>매수·매도 조건</h3><div id="sd-conditions"></div>
+    <h3>알림 이력</h3><div id="sd-alerts"></div>
+    <h3>종목 상담 이력</h3><div id="sd-consults"></div>
+  </div>
+</dialog>
+
 
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>
 <script src="./ui/shell.js"></script>
 <script src="./login.js"></script>
 <script src="./app.js"></script>
+<script src="./detail.js"></script>
 <script src="./ui/mount.js"></script>
 </body>
 </html>

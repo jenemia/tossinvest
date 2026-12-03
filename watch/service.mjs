@@ -13,7 +13,7 @@ const AI_EVERY_MS = 7 * 86400_000; // AI 확인은 비용이 있어 일주일에
 
 export function createService({ toss = realToss, metrics = fetchMetrics, extract = extractConditions, check = checkCondition, notify = sendNotification, analyst = analystRequest } = {}) {
   const file = () => path.join(env.DATA_DIR, 'state.json');
-  let state = { stocks: {}, proposals: [], holdings: [], lastRunAt: null, runDay: null, sessionAlertDay: null, error: null };
+  let state = { stocks: {}, proposals: [], holdings: [], alerts: [], lastRunAt: null, runDay: null, sessionAlertDay: null, error: null };
   let running = false;
   let writing = Promise.resolve();
   const save = () => (writing = writing.catch(() => {}).then(async () => {
@@ -21,7 +21,11 @@ export function createService({ toss = realToss, metrics = fetchMetrics, extract
     await rename(`${file()}.tmp`, file());
   }));
   const stockOf = (symbol) => (state.stocks[symbol] ||= { conditions: [], weights: null, consultId: null, signalKey: '' });
-  const say = (n) => notify(n).catch((e) => console.log(`알림 실패: ${e.message}`));
+  // 종목별 알림 이력을 남긴다. 푸시 전송에 실패해도 이력에는 남고 sent=false 다.
+  const say = async (n, symbol = null) => {
+    const sent = await notify(n).then(() => true, (e) => { console.log(`알림 실패: ${e.message}`); return false; });
+    state.alerts = [{ symbol, at: new Date().toISOString(), title: n.title, body: n.body, sent }, ...state.alerts].slice(0, 500);
+  };
 
   async function init() {
     await mkdir(env.DATA_DIR, { recursive: true, mode: 0o700 });
@@ -108,20 +112,20 @@ export function createService({ toss = realToss, metrics = fetchMetrics, extract
       // 새로 충족된 때 한 번만 알린다. 확인 불가(null)는 상태를 바꾸지 않는다.
       if (c.result?.met === true && !c.alerted) {
         c.alerted = true;
-        await say({ id: `watch-${h.symbol}-${c.id}-${c.result.period || ''}`, title: `${h.name}: ${c.side === 'add' ? '비중 추가' : '비중 축소'} 조건 충족`, body: `${c.member} · ${c.text}${c.result.actual != null ? ` (실제 ${c.result.actual}, ${c.result.period})` : ''}` });
+        await say({ id: `watch-${h.symbol}-${c.id}-${c.result.period || ''}`, title: `${h.name}: ${c.side === 'add' ? '비중 추가' : '비중 축소'} 조건 충족`, body: `${c.member} · ${c.text}${c.result.actual != null ? ` (실제 ${c.result.actual}, ${c.result.period})` : ''}` }, h.symbol);
       } else if (c.result?.met === false) c.alerted = false;
     }
     const signal = signalOf(s.conditions);
     if (signal.key === s.signalKey) return;
     for (const p of state.proposals) if (p.symbol === h.symbol && p.status === 'pending') p.status = 'expired';
-    if (signal.side === 'conflict') await say({ id: `watch-${h.symbol}-conflict`, title: `${h.name}: 추가·축소 조건이 함께 충족`, body: '주문 제안을 만들지 않았습니다. 조건을 직접 확인하세요.' });
+    if (signal.side === 'conflict') await say({ id: `watch-${h.symbol}-conflict`, title: `${h.name}: 추가·축소 조건이 함께 충족`, body: '주문 제안을 만들지 않았습니다. 조건을 직접 확인하세요.' }, h.symbol);
     const price = h.market === 'us' ? h.priceUsd : h.priceKrw;
     const pl = price > 0 && plan({ side: signal.side, weights: s.weights, quantity: h.quantity, priceKrw: h.priceKrw, totalKrw: state.totalKrw });
     if (pl) {
       const p = newProposal({ holding: h, plan: pl, price, signal, hours: settings.proposalHours });
       state.proposals.unshift(p);
       state.proposals = state.proposals.slice(0, 200);
-      await say({ id: p.id, title: `${h.name}: ${pl.side === 'sell' ? '매도' : '매수'} ${pl.qty}주 승인 대기`, body: `비중 ${pl.currentPct}% → ${pl.targetPct}%. ${settings.proposalHours}시간 안에 맥의 조건 감시 화면에서 승인하세요.` });
+      await say({ id: p.id, title: `${h.name}: ${pl.side === 'sell' ? '매도' : '매수'} ${pl.qty}주 승인 대기`, body: `비중 ${pl.currentPct}% → ${pl.targetPct}%. ${settings.proposalHours}시간 안에 맥의 조건 감시 화면에서 승인하세요.` }, h.symbol);
     }
     s.signalKey = signal.key;
   }
@@ -164,6 +168,16 @@ export function createService({ toss = realToss, metrics = fetchMetrics, extract
 
   return {
     init, run, tick, draft, update, save,
+    // 대시보드(web)에 보여 주는 조회 전용 요약
+    detail(symbol, now = new Date()) {
+      const s = state.stocks[symbol];
+      return {
+        conditions: s?.conditions || [], weights: s?.weights || null, error: s?.error || null, lastRunAt: state.lastRunAt, metrics: METRICS,
+        alerts: state.alerts.filter((a) => a.symbol === symbol).slice(0, 50),
+        proposals: state.proposals.filter((p) => p.symbol === symbol).slice(0, 20).map(({ side, qty, price, orderPrice, status, createdAt, expiresAt, currentPct, targetPct }) => (
+          { side, qty, price: orderPrice ?? price, status: status === 'pending' && new Date(expiresAt) <= now ? 'expired' : status, createdAt, currentPct, targetPct })),
+      };
+    },
     state: () => state,
     sync: async () => { await sync(); await save(); },
     consult: (symbol) => {
