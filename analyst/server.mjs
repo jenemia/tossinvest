@@ -49,7 +49,7 @@ const authorized = (req) => {
 // ───────── 서비스 ─────────
 // 상담이 끝나면 조건 감시(watch/)에 종목코드만 알린다. 감시 서버가 없으면 하루 한 번 확인이 처리한다.
 async function tellWatch(c) {
-  const symbol = c.target?.symbol;
+  const symbol = c.symbol; // c.target 은 표시용 문자열이다
   if (!symbol) return;
   try {
     const token = (await readFile(process.env.WATCH_TOKEN_FILE || path.join(os.homedir(), '.config/tosswatch/token'), 'utf8')).trim();
