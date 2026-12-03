@@ -57,16 +57,20 @@
 
 </main>
 
+<main id="view-stock" data-view="stock" hidden>
+  <a class="sd-back" href="#home">← 보유 종목</a>
+  <section class="panel"><div id="sd-head"></div><div id="sd-summary" class="stats"></div></section>
+  <section class="panel" id="sd-chart-panel"><h2>분기 실적과 조건 기준선</h2><div id="sd-chart"></div></section>
+  <section class="panel"><h2><span class="up">매수(추가) 조건</span></h2><div id="sd-add" class="sd-lines"></div></section>
+  <section class="panel"><h2><span class="down">매도(축소) 조건</span></h2><div id="sd-reduce" class="sd-lines"></div></section>
+  <section class="panel" id="sd-unknown-panel"><h2>확인할 수 없는 조건 <span class="count">알림 제외</span></h2><div id="sd-unknown"></div></section>
+  <section class="panel"><h2>알림 이력</h2><div id="sd-alerts"></div></section>
+  <section class="panel"><h2>종목 상담 이력</h2><div id="sd-consults"></div></section>
+</main>
+
 <div id="analyst-views"></div>
 
-<dialog id="stock-detail" class="sheet" aria-labelledby="sd-title">
-  <div class="sheet-body">
-    <div class="sd-head"><h2 id="sd-title"></h2><button type="button" data-close>닫기</button></div>
-    <h3>매수·매도 조건</h3><div id="sd-conditions"></div>
-    <h3>알림 이력</h3><div id="sd-alerts"></div>
-    <h3>종목 상담 이력</h3><div id="sd-consults"></div>
-  </div>
-</dialog>
+
 
 
 <footer>조회 전용 화면입니다. 주문은 토스증권 앱이나 터미널(<code>tossctl order preview</code>)에서 직접 하세요.</footer>

@@ -1,41 +1,127 @@
-// 보유 종목 상세: 감시 조건·알림 이력(watch)과 상담 이력(analyst). 조회만 한다.
+// 보유 종목 화면(#stock/<종목코드>): 감시 조건·알림 이력(watch)과 상담 이력(analyst). 여기서 바꾸는 것은 알림 켜고 끄기뿐이다.
 const SD_STATUS = { pending: '승인 대기', simulated: '모의 기록', sending: '전송 중', sent: '주문 접수', unknown: '결과 확인 필요', rejected: '거절', expired: '만료' };
 const SD_SIGNAL = { bullish: '강세', neutral: '중립', bearish: '약세' };
+const SD_OP = { '>=': '이상', '<=': '이하', '>': '초과', '<': '미만' };
+const SD_MET = { true: ['met', '✓ 충족'], false: ['unmet', '✕ 미충족'], null: ['wait', '⏳ 발표 대기'] };
 const SD_MAX_CONSULTS = 5;
-let sdOpen = 0; // 다른 종목을 연 뒤에 도착한 응답은 버린다
+let sdTurn = 0; // 다른 종목을 연 뒤에 도착한 응답은 버린다
+let sdSymbol = null;
 
 const sdWhen = (iso) => new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
 const sdEmpty = (text) => `<div class="empty">${esc(text)}</div>`;
+const sdUnit = (metric, market) => (/Margin|Ratio|YoY|QoQ/.test(metric) ? '%' : market === 'us' ? '백만 USD' : '억원');
+const sdPill = (met) => `<span class="sd-pill ${SD_MET[met][0]}">${SD_MET[met][1]}</span>`;
+const sdLinks = (urls) => (urls || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">출처${i + 1}</a>`).join(' ');
 
-function sdConditions(r) {
-  if (!r.ok) return `<div class="err">${esc(r.error)}</div>`;
-  const { conditions, weights, metrics, lastRunAt, error } = r.data;
-  const on = conditions.filter((c) => c.enabled);
-  const rows = on.map((c) => {
-    const x = c.result;
-    const state = !x ? '미판정' : x.met === true ? '✅ 충족' : x.met === false ? '미충족' : '확인 불가';
-    const rule = c.metric === 'custom' ? '' : `${metrics[c.metric]} ${c.value} ${c.op === '>=' ? '이상' : '이하'}${c.period ? ` (${c.period})` : ''}`;
-    const links = (x?.sources || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">출처${i + 1}</a>`).join(' ');
-    return `<div class="sd-row"><b>${c.side === 'add' ? '<span class="up">매수(추가)</span>' : '<span class="down">매도(축소)</span>'} · ${state}</b> ${esc(c.text)}
-      <small>${esc(c.member)}${rule ? ` · ${esc(rule)}` : ''}${x?.actual != null ? ` · 실제 ${esc(x.actual)}` : ''}${x?.period ? ` · ${esc(x.period)}` : ''}</small>
-      ${x?.note ? `<small>${x.ai ? 'AI 판정 · ' : ''}${esc(x.note)} ${links}</small>` : ''}</div>`;
-  }).join('');
-  const off = conditions.length - on.length;
+function sdSummary(d) {
+  const watched = d.lines.filter((l) => l.on);
+  const side = (s) => { const x = watched.filter((l) => l.side === s); return `${x.filter((l) => l.met === true).length}/${x.length}`; };
+  const stat = (label, value, note) => `<div class="stat"><span>${label}</span><b>${value}</b><small>${note}</small></div>`;
   return [
-    on.length ? rows : sdEmpty('추적 중인 조건이 없습니다. 알림이 오지 않습니다.'),
-    `<small class="sub">${off ? `꺼진 초안 ${off}개 · ` : ''}${weights ? `목표 비중 축소 ${weights.reduce}% / 기본 ${weights.base}% / 추가 ${weights.add}% · ` : ''}마지막 확인 ${lastRunAt ? sdWhen(lastRunAt) : '없음'} · 조건 수정과 주문 승인은 맥의 조건 감시 화면에서 합니다.</small>`,
-    error ? `<div class="err">${esc(error)}</div>` : '',
+    stat('매수 조건 충족', side('add'), '알림을 켠 조건 중'),
+    stat('매도 조건 충족', side('reduce'), '알림을 켠 조건 중'),
+    stat('발표 대기', watched.filter((l) => l.met === null).length, '발표되면 판정'),
+    stat('확인 불가', d.unknown.length, '알림 제외'),
   ].join('');
 }
 
-function sdAlerts(r) {
-  if (!r.ok) return `<div class="err">${esc(r.error)}</div>`;
-  const { alerts, proposals } = r.data;
+// 숫자 조건: 실제 값과 기준을 같은 눈금에 놓는다
+function sdMeter(l, market) {
+  if (l.actual == null) return '';
+  const max = Math.max(Math.abs(l.actual), Math.abs(l.value)) * 1.15;
+  const unit = sdUnit(l.metric, market);
+  const bar = max > 0 && l.actual >= 0 && l.value >= 0
+    ? `<div class="sd-meter" aria-hidden="true"><i class="${SD_MET[l.met][0]}" style="width:${l.actual / max * 100}%"></i><em style="left:${l.value / max * 100}%"></em></div>` : '';
+  return `${bar}<div class="sd-nums">실제 <b>${num(l.actual)}${unit}</b> (${esc(l.actualPeriod)}) · 기준 ${num(l.value)}${unit} ${SD_OP[l.op]}</div>`;
+}
+
+function sdLine(l, market) {
+  const opinions = l.members.map((m) => `<li><b>${esc(m.member)}</b> ${esc(m.text)}
+    ${l.metric === 'custom' ? '' : `<span class="badge">${num(m.value)} ${SD_OP[m.op]}${m.stated ? '' : ' · 추정값(평균 제외)'}</span>`}
+    ${l.ai ? sdPill(m.met) : ''}
+    ${m.result?.ai && m.result.note ? `<small>AI 판정 · ${esc(m.result.note)} ${sdLinks(m.result.sources)}</small>` : ''}</li>`).join('');
+  return `<article class="sd-line${l.on ? '' : ' off'}">
+    <div class="sd-line-head">${l.on ? sdPill(l.met) : '<span class="sd-pill">알림 꺼짐</span>'}
+      <b>${esc(l.label)}</b>
+      <label class="sd-switch"><input type="checkbox" role="switch" data-key="${esc(l.key)}"${l.on ? ' checked' : ''}><span>알림</span></label></div>
+    ${l.metric === 'custom' ? `<div class="sd-texts">${l.members.map((m) => `<div>· ${esc(m.text)}</div>`).join('')}</div>` : ''}
+    ${l.ai ? `<div class="sd-nums">${l.judged ? `판정한 의견 ${l.judged}건 중 <b>${l.yes}건 충족</b>` : '아직 판정할 자료가 없습니다'}</div>` : sdMeter(l, market) || `<div class="sd-nums">${esc(l.note || '아직 판정 전입니다')}</div>`}
+    ${l.estimated ? '<div class="sd-nums">위원이 숫자를 말하지 않아 <b>추정 기준</b>입니다</div>' : ''}
+    ${l.order ? '<span class="badge run">주문 반영</span>' : ''}
+    <details><summary>위원 의견 ${l.members.length}건</summary><ul>${opinions}</ul></details>
+  </article>`;
+}
+
+// 분기 값 하나에 차트 하나(축 하나). 점선은 알림을 켠 조건의 기준.
+function sdPlot(title, unit, quarters, key, lines, bars) {
+  const points = quarters.filter((q) => q[key] != null);
+  if (points.length < 2) return '';
+  const marks = lines.filter((l) => l.on && l.metric === key && l.value != null);
+  const values = [...points.map((q) => q[key]), ...marks.map((l) => l.value)];
+  const lo = bars ? Math.min(0, ...values) : Math.min(...values), hi = Math.max(...values);
+  const pad = (hi - lo || 1) * 0.15;
+  const min = bars ? lo : lo - pad, max = hi + pad;
+  const W = 360, H = 170, top = 16, bottom = 24, step = W / points.length;
+  const x = (i) => step * (i + 0.5);
+  const y = (v) => top + (max - v) / (max - min) * (H - top - bottom);
+  const label = (q) => `${q.period.slice(2)}${q.estimate ? '(추정)' : ''}`;
+  const tip = (q) => `<title>${label(q)} ${title} ${num(q[key])}${unit}</title>`;
+  const body = bars
+    ? points.map((q, i) => `<rect class="${q.estimate ? 'est' : ''}" x="${x(i) - 14}" y="${y(Math.max(q[key], 0))}" width="28" height="${Math.max(Math.abs(y(q[key]) - y(0)), 1)}" rx="4">${tip(q)}</rect>`).join('')
+    : `<polyline points="${points.map((q, i) => `${x(i)},${y(q[key])}`).join(' ')}"/>${points.map((q, i) => `<circle class="${q.estimate ? 'est' : ''}" cx="${x(i)}" cy="${y(q[key])}" r="5">${tip(q)}</circle>`).join('')}`;
+  const rules = marks.map((l) => `<line class="${l.side}" x1="0" x2="${W}" y1="${y(l.value)}" y2="${y(l.value)}"/><text class="rule" x="${l.side === 'add' ? 2 : W - 2}" y="${y(l.value) - 4}" text-anchor="${l.side === 'add' ? 'start' : 'end'}">${l.side === 'add' ? '매수' : '매도'} ${num(l.value)}${l.period ? ` (${l.period.slice(2)})` : ''}</text>`).join('');
+  const axis = points.map((q, i) => `<text x="${x(i)}" y="${H - 6}" text-anchor="middle">${label(q)}</text><text class="value" x="${x(i)}" y="${y(q[key]) - 9}" text-anchor="middle">${num(q[key], 1)}</text>`).join('');
+  return `<figure class="sd-chart"><figcaption>${title} (${unit})</figcaption><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${title} 분기 추이">${body}${rules}${axis}</svg></figure>`;
+}
+
+function sdChart(d) {
+  const plots = [
+    sdPlot('매출액', sdUnit('revenue', d.market), d.quarters, 'revenue', d.lines, true),
+    sdPlot('영업이익률', '%', d.quarters, 'operatingMargin', d.lines, false),
+  ].join('');
+  if (!plots) return '';
+  const rows = d.quarters.map((q) => `<tr><td>${esc(q.period)}${q.estimate ? ' (추정)' : ''}</td><td class="n">${num(q.revenue)}</td><td class="n">${num(q.operatingProfit)}</td><td class="n">${num(q.operatingMargin)}</td><td class="n">${num(q.debtRatio)}</td></tr>`).join('');
+  return `${plots}<details><summary>표로 보기</summary><div class="table-wrap"><table><thead><tr><th>분기</th><th class="n">매출액</th><th class="n">영업이익</th><th class="n">이익률%</th><th class="n">부채비율%</th></tr></thead><tbody>${rows}</tbody></table></div></details>`;
+}
+
+function sdUnknown(list) {
+  return list.map((c) => `<div class="sd-row"><span class="${c.side === 'add' ? 'up' : 'down'}">${c.side === 'add' ? '매수' : '매도'}</span> <b>${esc(c.text)}</b>
+    <small>${esc(c.member)}${c.note ? ` · ${esc(c.note)}` : ''}</small>
+    <div class="sd-chips">${c.searches.map((q) => `<a href="https://search.naver.com/search.naver?where=news&query=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">🔍 ${esc(q)}</a>`).join('')}</div></div>`).join('');
+}
+
+function sdAlerts(d) {
   const items = [
-    ...alerts.map((a) => ({ at: a.at, head: a.title, sub: `${a.body}${a.sent ? '' : ' · 푸시 전송 실패'}` })),
-    ...proposals.map((p) => ({ at: p.createdAt, head: `주문 제안: ${p.side === 'sell' ? '매도' : '매수'} ${p.qty}주 · ${SD_STATUS[p.status] || p.status}`, sub: `비중 ${p.currentPct}% → ${p.targetPct}% · 가격 ${num(p.price)}` })),
+    ...d.alerts.map((a) => ({ at: a.at, head: a.title, sub: `${a.body}${a.sent ? '' : ' · 푸시 전송 실패'}` })),
+    ...d.proposals.map((p) => ({ at: p.createdAt, head: `주문 제안: ${p.side === 'sell' ? '매도' : '매수'} ${p.qty}주 · ${SD_STATUS[p.status] || p.status}`, sub: `비중 ${p.currentPct}% → ${p.targetPct}% · 가격 ${num(p.price)}` })),
   ].sort((a, b) => b.at.localeCompare(a.at));
   return items.length ? items.map((x) => `<div class="sd-row">${esc(x.head)}<small>${sdWhen(x.at)} · ${esc(x.sub)}</small></div>`).join('') : sdEmpty('아직 알림이 없습니다');
+}
+
+function sdRender(r) {
+  const ok = r.ok;
+  const d = r.data;
+  if (!ok) {
+    $('#sd-summary').innerHTML = '';
+    for (const id of ['#sd-add', '#sd-reduce', '#sd-alerts']) $(id).innerHTML = `<div class="err">${esc(r.error)}</div>`;
+    return;
+  }
+  // 펼쳐 둔 의견은 다시 그려도 열어 둔다
+  const open = new Set([...document.querySelectorAll('#view-stock .sd-line details[open]')].map((el) => el.closest('.sd-line').querySelector('input').dataset.key));
+  const weights = d.weights ? `목표 비중 축소 ${d.weights.reduce}% / 기본 ${d.weights.base}% / 추가 ${d.weights.add}% · ` : '';
+  $('#sd-status').innerHTML = `${esc(weights)}마지막 확인 ${d.lastRunAt ? sdWhen(d.lastRunAt) : '없음'} · 서술 조건은 매월 1일 공시·분기보고서·기사로 확인합니다.${d.error ? `<div class="err">${esc(d.error)}</div>` : ''}`;
+  $('#sd-summary').innerHTML = sdSummary(d);
+  const chart = sdChart(d);
+  $('#sd-chart').innerHTML = chart;
+  $('#sd-chart-panel').hidden = !chart;
+  for (const side of ['add', 'reduce']) {
+    const lines = d.lines.filter((l) => l.side === side);
+    $(`#sd-${side}`).innerHTML = lines.length ? lines.map((l) => sdLine(l, d.market)).join('') : sdEmpty(d.conditions.length ? '해당하는 조건이 없습니다' : '아직 조건이 없습니다. 종목 상담을 하면 자동으로 뽑습니다.');
+  }
+  document.querySelectorAll('#view-stock .sd-line').forEach((el) => { if (open.has(el.querySelector('input').dataset.key)) el.querySelector('details').open = true; });
+  $('#sd-unknown').innerHTML = sdUnknown(d.unknown);
+  $('#sd-unknown-panel').hidden = !d.unknown.length;
+  $('#sd-alerts').innerHTML = sdAlerts(d);
 }
 
 // 상담 1건: 위원이 말한 "어떤 조건에서 바꾸겠다"와 결론
@@ -51,28 +137,51 @@ async function sdConsults(symbol) {
   const list = await api('consults');
   if (!list.ok) return `<div class="err">${esc(list.error)}</div>`;
   const ids = list.data.find((x) => x.symbol === symbol)?.ids || [];
-  if (!ids.length) return `${sdEmpty('이 종목의 상담이 없습니다')}<p><a href="#consult">종목 상담 하러 가기</a></p>`;
+  if (!ids.length) return `${sdEmpty('이 종목의 상담이 없습니다')}<p><a class="primary sd-cta" href="#consult">상담하기</a></p>`;
   const found = (await Promise.all(ids.slice(0, SD_MAX_CONSULTS).map((id) => api(`consults/${encodeURIComponent(id)}`)))).filter((r) => r.ok);
   return found.length ? found.map((r, i) => sdConsult(r.data, i === 0)).join('') : '<div class="err">상담을 불러오지 못했습니다</div>';
 }
 
-async function openStock(symbol, name) {
-  const turn = ++sdOpen;
-  $('#sd-title').textContent = `${name} (${symbol})`;
-  for (const id of ['#sd-conditions', '#sd-alerts', '#sd-consults']) $(id).innerHTML = sdEmpty('불러오는 중…');
-  $('#stock-detail').showModal();
-  const current = () => turn === sdOpen;
+const sdLoad = async (symbol, turn) => {
+  const r = await api(`watch/${encodeURIComponent(symbol)}`);
+  if (turn === sdTurn) sdRender(r);
+  return r;
+};
+
+async function showStock() {
+  const [tab, raw] = location.hash.slice(1).split('/');
+  if (tab !== 'stock' || !/^[A-Za-z0-9.-]{1,20}$/.test(raw || '')) return;
+  const turn = ++sdTurn;
+  sdSymbol = raw;
+  window.scrollTo({ top: 0 });
+  $('#sd-head').innerHTML = `<h2 id="sd-title">${esc(raw)}</h2><div id="sd-status" class="sub">불러오는 중…</div>`;
+  for (const id of ['#sd-summary', '#sd-chart', '#sd-add', '#sd-reduce', '#sd-unknown', '#sd-alerts', '#sd-consults']) $(id).innerHTML = '';
+  $('#sd-chart-panel').hidden = $('#sd-unknown-panel').hidden = true;
   await Promise.all([
-    api(`watch/${encodeURIComponent(symbol)}`).then((r) => { if (current()) { $('#sd-conditions').innerHTML = sdConditions(r); $('#sd-alerts').innerHTML = sdAlerts(r); } }),
-    sdConsults(symbol).then((html) => { if (current()) $('#sd-consults').innerHTML = html; }),
+    sdLoad(raw, turn).then((r) => { if (turn === sdTurn && r.data?.name) $('#sd-title').textContent = `${r.data.name} (${raw})`; }),
+    sdConsults(raw).then((html) => { if (turn === sdTurn) $('#sd-consults').innerHTML = html; }),
   ]);
 }
 
 $('#positions tbody').addEventListener('click', (e) => {
   const tr = e.target.closest('tr.pick');
-  if (tr) openStock(tr.dataset.symbol, tr.dataset.name);
+  if (tr) location.hash = `#stock/${tr.dataset.symbol}`;
 });
-$('#stock-detail').addEventListener('click', (e) => {
-  if (e.target === e.currentTarget || e.target.closest('[data-close]')) e.currentTarget.close();
+
+$('#view-stock').addEventListener('change', async (e) => {
+  const box = e.target.closest('input[data-key]');
+  if (!box) return;
+  const symbol = sdSymbol, turn = sdTurn;
+  box.disabled = true;
+  let r;
+  try {
+    r = await (await fetch(`./api/watch/${encodeURIComponent(symbol)}/alert`, { method: 'POST', headers: { 'content-type': 'application/json', 'x-watch-toggle': '1' }, body: JSON.stringify({ key: box.dataset.key, on: box.checked }) })).json();
+  } catch { r = { ok: false, error: '서버에 연결할 수 없습니다' }; }
+  if (!r.ok) alert(r.error);
+  const title = $('#sd-title').textContent;
+  await sdLoad(symbol, turn);
+  if (turn === sdTurn) $('#sd-title').textContent = title;
 });
-window.addEventListener('hashchange', () => $('#stock-detail').close());
+
+window.addEventListener('hashchange', showStock);
+showStock();

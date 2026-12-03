@@ -35,6 +35,7 @@ async function view() {
   const now = new Date();
   return {
     ...s,
+    stocks: Object.fromEntries(Object.entries(s.stocks).map(([symbol, v]) => [symbol, { ...v, lines: service.lines(symbol) }])),
     proposals: s.proposals.slice(0, 30).map((p) => (p.status === 'pending' && new Date(p.expiresAt) <= now ? { ...p, status: 'expired' } : p)),
     settings: await loadSettings(), allowLive: env.ALLOW_LIVE, metrics: METRICS,
     stopped: await access(STOP_FILE()).then(() => true, () => false),
@@ -55,21 +56,35 @@ http.createServer(async (req, res) => {
       const [name, type] = FILES[url.pathname];
       return res.writeHead(200, { 'content-type': `${type}; charset=utf-8`, 'cache-control': 'no-cache', 'content-security-policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'" }).end(await readFile(path.join(env.ROOT, 'ui', name)));
     }
-    // 조회 전용: web 서버가 Bearer 토큰으로 읽는다. Bearer 는 이 GET 에만 통하고 저장·승인에는 쓸 수 없다.
+    // web·분석 서버가 Bearer 토큰으로 쓰는 길. 조회, 알림 켜고 끄기, 다시 확인 요청만 되고 조건 저장·주문 반영·승인은 안 된다.
     const ro = url.pathname.match(/^\/api\/readonly\/([\w.-]+)$/);
     if (ro && req.method === 'GET') {
       if (!isToken(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1])) return json(res, 401, { ok: false, error: '인증이 필요합니다' });
       return json(res, 200, { ok: true, data: service.detail(ro[1]) });
+    }
+    const hook = url.pathname.match(/^\/api\/hook\/(?:alert\/([\w.-]+)|(refresh))$/);
+    if (hook && req.method === 'POST') {
+      if (!isToken(/^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1])) return json(res, 401, { ok: false, error: '인증이 필요합니다' });
+      const b = await body(req);
+      if (hook[1]) {
+        if (typeof b.key !== 'string' || typeof b.on !== 'boolean') return json(res, 400, { ok: false, error: '잘못된 요청' });
+        await service.setAlert(hook[1], b.key, b.on);
+        return json(res, 200, { ok: true });
+      }
+      // 확인은 몇 분 걸릴 수 있어 바로 답하고 뒤에서 한다
+      if (env.AUTO) service.refresh(/^[\w.-]{1,20}$/.test(b.symbol || '') ? b.symbol : null).catch((e) => console.log(`확인 요청 실패: ${e.message}`));
+      return json(res, 202, { ok: true });
     }
     if (!authorized(req)) return json(res, 401, { ok: false, error: '인증이 필요합니다. README 의 접속 명령을 사용하세요.' });
     if (req.method === 'GET' && url.pathname === '/api/state') return json(res, 200, { ok: true, data: await view() });
     if (req.method !== 'POST' || !/^application\/json/.test(req.headers['content-type'] || '')) return res.writeHead(405).end();
 
     const b = await body(req);
-    const m = url.pathname.match(/^\/api\/(stocks|proposals)\/([\w.-]+)\/(save|draft|consult|approve|reject)$/);
+    const m = url.pathname.match(/^\/api\/(stocks|proposals)\/([\w.-]+)\/(save|draft|consult|alert|order|approve|reject)$/);
     if (m?.[1] === 'stocks' && m[3] === 'save') { await service.update(m[2], b); return json(res, 200, { ok: true }); }
+    if (m?.[1] === 'stocks' && (m[3] === 'alert' || m[3] === 'order')) { await service[m[3] === 'alert' ? 'setAlert' : 'setOrder'](m[2], String(b.key), b.on === true); return json(res, 200, { ok: true }); }
     if (m?.[1] === 'stocks' && m[3] === 'draft') { await service.draft(m[2]); return json(res, 200, { ok: true }); }
-    if (m?.[1] === 'stocks' && m[3] === 'consult') { await service.consult(m[2]); return json(res, 200, { ok: true, message: '상담을 시작했습니다. 몇 분 뒤 "조건 초안"을 누르세요.' }); }
+    if (m?.[1] === 'stocks' && m[3] === 'consult') { await service.consult(m[2]); return json(res, 200, { ok: true, message: '상담을 시작했습니다. 다음 확인 때 조건을 자동으로 추출합니다.' }); }
     if (m?.[1] === 'proposals' && m[3] === 'approve') return json(res, 200, await service.approve(m[2]));
     if (m?.[1] === 'proposals' && m[3] === 'reject') return json(res, 200, await service.reject(m[2]));
     if (url.pathname === '/api/run') return json(res, 200, await service.run());

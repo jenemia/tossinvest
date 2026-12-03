@@ -3,6 +3,8 @@
 // ───────── 탭 ─────────
 function currentTab() {
   const tab = location.hash.slice(1).split('/')[0];
+  // 'stock' 은 대시보드(web)에만 있는 보유 종목 화면이다.
+  if (tab === 'stock' && document.getElementById('view-stock')) return tab;
   return ['analysis', 'consult', 'recommend'].includes(tab) ? tab : 'home';
 }
 function showTab() {

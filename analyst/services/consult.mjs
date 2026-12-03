@@ -200,7 +200,7 @@ ${replies.length ? `\n## 이번 질문에 대한 위원 답변 (사용자 화면
 - 마지막 줄: "> AI가 작성한 참고용 의견이며 투자 권유가 아닙니다." (이 줄은 말투 없이 그대로 쓴다)`;
 }
 
-export function createConsultService({ dir, personaDir, marketContext, runClaude }) {
+export function createConsultService({ dir, personaDir, marketContext, runClaude, onDone = () => {} }) {
   const jobs = new Map();
   const file = (id) => path.join(dir, `${id}.json`);
   const save = (c) => writeFile(file(c.id), JSON.stringify(c, null, 2));
@@ -285,6 +285,7 @@ export function createConsultService({ dir, personaDir, marketContext, runClaude
       Object.assign(c, { status: 'error', error: e.message });
     }
     await save(c).catch(() => {});
+    if (c.status === 'done') onDone(c);
   }
 
   // 사업 조사. 실패해도 상담은 시세·재무 데이터만으로 계속한다.

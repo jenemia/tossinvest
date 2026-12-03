@@ -24,10 +24,18 @@ const row = (c) => `<tr data-id="${esc(c.id || '')}" data-member="${esc(c.member
   <td><input type="checkbox" name="enabled"${c.enabled ? ' checked' : ''}></td>
   <td><select name="side">${option('add', '추가', c.side)}${option('reduce', '축소', c.side)}</select></td>
   <td><select name="metric">${Object.entries(S.metrics).map(([k, v]) => option(k, v, c.metric)).join('')}</select></td>
-  <td><select name="op">${option('>=', '이상', c.op)}${option('<=', '이하', c.op)}</select> <input class="n" name="value" value="${esc(c.value ?? '')}"> <input class="n" name="period" placeholder="분기" value="${esc(c.period || '')}"></td>
+  <td><select name="op">${option('>=', '이상', c.op)}${option('<=', '이하', c.op)}${option('>', '초과', c.op)}${option('<', '미만', c.op)}</select> <input class="n" name="value" value="${esc(c.value ?? '')}"> <input class="n" name="period" placeholder="분기" value="${esc(c.period || '')}"></td>
   <td><input class="t" name="text" value="${esc(c.text || '')}"><div class="sub">${esc(c.member || '직접 입력')}</div></td>
   <td>${resultText(c.result)}</td>
   <td><button data-act="del" aria-label="삭제">×</button></td></tr>`;
+
+const metText = (v) => (v === true ? '✅ 충족' : v === false ? '미충족' : '발표 대기');
+const linesHtml = (lines = []) => (lines.length ? `<div class="table"><table><thead><tr><th>알림</th><th>주문 반영</th><th>구분</th><th>묶은 조건 (위원이 말한 값의 평균)</th><th>판정</th></tr></thead><tbody>${lines.map((l) => `<tr>
+  <td><input type="checkbox" data-line="alert" value="${esc(l.key)}"${l.on ? ' checked' : ''}></td>
+  <td><input type="checkbox" data-line="order" value="${esc(l.key)}"${l.order ? ' checked' : ''}${l.on ? '' : ' disabled'}></td>
+  <td>${l.side === 'add' ? '매수' : '매도'}</td>
+  <td>${esc(l.label)}${l.estimated ? ' <span class="sub">추정 기준</span>' : ''} <span class="sub">${esc(l.members.map((m) => m.member).join(', '))}</span></td>
+  <td>${metText(l.met)}${l.actual != null ? ` <span class="sub">실제 ${esc(l.actual)} (${esc(l.actualPeriod)})</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
 
 function stockHtml(h) {
   const s = S.stocks[h.symbol] || { conditions: [] };
@@ -39,8 +47,10 @@ function stockHtml(h) {
     <h2>${esc(h.name)} <span class="sub">${esc(h.symbol)} · ${h.quantity}주 · ${won(h.valueKrw)} · 현재 비중 ${now}%</span></h2>
     <p>목표 비중(%) 축소 <input class="n" name="w-reduce" value="${w.reduce ?? ''}"> 기본 <input class="n" name="w-base" value="${w.base ?? ''}"> 추가 <input class="n" name="w-add" value="${w.add ?? ''}"> <span class="sub">비워 두면 알림만 받습니다</span></p>
     ${s.error ? `<p class="warn">${esc(s.error)}</p>` : ''}
+    ${linesHtml(s.lines)}
+    <h3>위원별 조건</h3>
     <div class="table"><table><thead><tr><th>추적</th><th>구분</th><th>지표</th><th>기준 (금액 단위: ${unit})</th><th>조건 설명</th><th>판정</th><th></th></tr></thead><tbody>${s.conditions.map(row).join('')}</tbody></table></div>
-    <p><button data-act="save">저장</button> <button data-act="add">조건 추가</button> <button data-act="draft">상담에서 조건 초안</button> <button data-act="consult">새로 상담하기</button></p>
+    <p><button data-act="save">저장</button> <button data-act="add">조건 추가</button> <button data-act="draft">상담에서 조건 다시 추출</button> <button data-act="consult">새로 상담하기</button></p>
     ${quarters.length ? `<details><summary>분기 실적</summary><div class="sub">${quarters.map(esc).join('<br>')}</div></details>` : ''}
   </section>`;
 }
@@ -73,13 +83,21 @@ async function refresh() {
 
 const read = (section) => ({
   weights: Object.fromEntries(['reduce', 'base', 'add'].map((k) => [k, $(`[name="w-${k}"]`, section).value.trim()])),
-  conditions: [...section.querySelectorAll('tbody tr')].map((tr) => ({
+  conditions: [...section.querySelectorAll('tbody tr[data-id]')].map((tr) => ({
     id: tr.dataset.id, member: tr.dataset.member || '직접 입력', enabled: $('[name=enabled]', tr).checked,
     ...Object.fromEntries(['side', 'metric', 'op', 'value', 'period', 'text'].map((k) => [k, $(`[name=${k}]`, tr).value.trim()])),
   })),
 });
 
-document.addEventListener('input', (e) => { const s = e.target.closest('#stocks section'); if (s) dirty.add(s.dataset.symbol); });
+document.addEventListener('change', async (e) => {
+  const box = e.target.closest('input[data-line]');
+  if (!box) return;
+  const r = await call(`/api/stocks/${box.closest('section').dataset.symbol}/${box.dataset.line}`, { key: box.value, on: box.checked });
+  if (!r.ok) alert(r.error);
+  refresh();
+});
+
+document.addEventListener('input', (e) => { if (e.target.dataset.line) return; const s = e.target.closest('#stocks section'); if (s) dirty.add(s.dataset.symbol); });
 
 document.addEventListener('click', async (e) => {
   const b = e.target.closest('button');
@@ -88,7 +106,7 @@ document.addEventListener('click', async (e) => {
   const symbol = section?.dataset.symbol;
   const act = b.dataset.act;
   if (act === 'del') { b.closest('tr').remove(); dirty.add(symbol); return; }
-  if (act === 'add') { $('tbody', section).insertAdjacentHTML('beforeend', row({ side: 'reduce', metric: 'operatingMargin', op: '<=', enabled: false })); dirty.add(symbol); return; }
+  if (act === 'add') { $('h3 + .table tbody', section).insertAdjacentHTML('beforeend', row({ side: 'reduce', metric: 'operatingMargin', op: '<=', enabled: false })); dirty.add(symbol); return; }
   if (act === 'draft' && dirty.has(symbol)) return alert('먼저 저장하세요.');
   const pid = b.closest('#proposals tr')?.dataset.id;
   if (act === 'approve') {
