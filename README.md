@@ -6,6 +6,8 @@
 - 대시보드: https://your-host.example.ts.net/stocks/ (tailnet 전용)
 - `vendor/tossinvest-cli` — 참고용 저장소 사본(문서·소스 확인용, 실행에 쓰지 않음)
 
+- 조건 감시: [watch/](watch/README.md) — 보유 종목의 실적·수주 조건 알림과 승인 후 주문(기본 모의), `127.0.0.1:4230`, launchd `com.sean.tosswatch`
+
 ## 분석 서버 (analyst)
 
 종목 상담·추천·주식분석 리포트는 `analyst/` 한 곳에서 만든다. 에이전트(위원·와룡선생)·말투·보고서 형식·화면이 여기에만 있어서, 대시보드든 다른 앱이든 같은 결과를 받는다. 계좌 정보(tossctl)는 이 서버에 없다.

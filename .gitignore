@@ -3,3 +3,4 @@ vendor/
 *.log
 .env
 analyst/data-store/
+watch/data-store/

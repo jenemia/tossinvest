@@ -1,0 +1,200 @@
+// 보유 종목 동기화 → 상담 연결 → 조건 판정 → 알림 → 주문 제안.
+import { readFile, writeFile, rename, mkdir } from 'node:fs/promises';
+import { randomBytes } from 'node:crypto';
+import path from 'node:path';
+import { env, loadSettings } from './config.mjs';
+import { fetchMetrics, METRICS } from './metrics.mjs';
+import { cleanCondition, evaluate, needsAI, signalOf, validWeights, plan } from './conditions.mjs';
+import { extractConditions, checkCondition } from './ai.mjs';
+import { toss as realToss } from './toss.mjs';
+import { createApprover, newProposal, dayKST } from './orders.mjs';
+
+const AI_EVERY_MS = 7 * 86400_000; // AI 확인은 비용이 있어 일주일에 한 번(새 분기가 나오면 바로)
+
+export function createService({ toss = realToss, metrics = fetchMetrics, extract = extractConditions, check = checkCondition, notify = sendNotification, analyst = analystRequest } = {}) {
+  const file = () => path.join(env.DATA_DIR, 'state.json');
+  let state = { stocks: {}, proposals: [], holdings: [], lastRunAt: null, runDay: null, sessionAlertDay: null, error: null };
+  let running = false;
+  let writing = Promise.resolve();
+  const save = () => (writing = writing.catch(() => {}).then(async () => {
+    await writeFile(`${file()}.tmp`, JSON.stringify(state, null, 2), { mode: 0o600 });
+    await rename(`${file()}.tmp`, file());
+  }));
+  const stockOf = (symbol) => (state.stocks[symbol] ||= { conditions: [], weights: null, consultId: null, signalKey: '' });
+  const say = (n) => notify(n).catch((e) => console.log(`알림 실패: ${e.message}`));
+
+  async function init() {
+    await mkdir(env.DATA_DIR, { recursive: true, mode: 0o700 });
+    try { state = { ...state, ...JSON.parse(await readFile(file(), 'utf8')) }; }
+    catch (e) { if (e.code !== 'ENOENT') throw e; }
+    for (const p of state.proposals) if (p.status === 'sending') p.status = 'unknown';
+  }
+
+  async function sync() {
+    const [holdings, summary] = await Promise.all([toss.holdings(), toss.summary()]);
+    state.holdings = holdings.filter((h) => h.market && h.quantity > 0);
+    state.totalKrw = Number(summary.total_asset_amount);
+    state.syncedAt = new Date().toISOString();
+  }
+
+  const latestConsult = async (symbol) => {
+    const list = await analyst('GET', '/v1/consults');
+    return list.data.find((x) => x.symbol === symbol && x.status === 'done') || null;
+  };
+
+  async function draft(symbol) {
+    const h = state.holdings.find((x) => x.symbol === symbol);
+    if (!h) throw new Error('보유 종목이 아닙니다');
+    const found = await latestConsult(symbol);
+    if (!found) throw new Error('완료된 상담이 없습니다. 먼저 상담하세요.');
+    const consult = (await analyst('GET', `/v1/consults/${found.id}`)).data;
+    const data = await metrics(h);
+    const drafts = await extract(`${h.name} (${symbol})`, consult.opinions, data.quarters);
+    const s = stockOf(symbol);
+    // 이미 확인(켠)한 조건은 두고, 꺼진 초안만 새것으로 바꾼다
+    s.conditions = [...s.conditions.filter((c) => c.enabled), ...drafts.map((c) => ({ ...c, id: randomBytes(4).toString('hex') }))];
+    s.consultId = consult.id;
+    s.data = data;
+    for (const c of s.conditions) if (!needsAI(c, data)) c.result = evaluate(c, data);
+    await save();
+  }
+
+  // 화면에서 보낸 조건·비중 저장
+  async function update(symbol, body) {
+    const s = stockOf(symbol);
+    if (body.weights !== undefined) {
+      const empty = body.weights === null || Object.values(body.weights).every((v) => v === '');
+      const w = empty ? null : validWeights(body.weights);
+      if (!empty && !w) throw new Error('비중은 0~100, 축소 ≤ 기본 ≤ 추가 순서여야 합니다');
+      s.weights = w;
+    }
+    if (body.conditions !== undefined) {
+      s.conditions = body.conditions.map((raw) => {
+        const c = cleanCondition(raw);
+        if (!c) throw new Error(`조건을 확인하세요: ${raw?.text || METRICS[raw?.metric] || ''}`);
+        const old = s.conditions.find((x) => x.id === raw.id);
+        const same = old && ['side', 'metric', 'op', 'value', 'period', 'text'].every((k) => old[k] === c[k]);
+        const next = { ...c, id: old?.id || randomBytes(4).toString('hex'), ...(same ? { result: old.result, checkedAt: old.checkedAt, alerted: old.alerted } : {}) };
+        if (!same && s.data && !needsAI(next, s.data)) next.result = evaluate(next, s.data);
+        return next;
+      });
+    }
+    s.signalKey = '';
+    // 조건·비중이 바뀌면 이전 제안은 무효
+    for (const p of state.proposals) if (p.symbol === symbol && p.status === 'pending') p.status = 'expired';
+    await save();
+  }
+
+  async function judge(h, settings) {
+    const s = stockOf(h.symbol);
+    if (!s.conditions.some((c) => c.enabled)) return;
+    const data = await metrics(h);
+    if (!data.quarters.length) { s.error = '분기 실적을 가져오지 못했습니다'; return; }
+    delete s.error;
+    s.data = data;
+    const newest = data.quarters.filter((q) => !q.estimate && q.revenue != null).at(-1)?.period;
+    for (const c of s.conditions.filter((x) => x.enabled)) {
+      if (!needsAI(c, data)) c.result = evaluate(c, data);
+      else if (!c.checkedAt || Date.now() - Date.parse(c.checkedAt) >= AI_EVERY_MS || c.checkedPeriod !== newest) {
+        try {
+          c.result = await check(`${h.name} (${h.symbol})`, c);
+          c.checkedAt = new Date().toISOString();
+          c.checkedPeriod = newest;
+        } catch (e) {
+          s.error = `AI 확인 실패(다음 확인 때 다시 시도): ${e.message}`; // 직전 판정은 그대로 둔다
+          c.result ||= { met: null, note: 'AI 확인 실패', ai: true };
+        }
+      }
+      // 새로 충족된 때 한 번만 알린다. 확인 불가(null)는 상태를 바꾸지 않는다.
+      if (c.result?.met === true && !c.alerted) {
+        c.alerted = true;
+        await say({ id: `watch-${h.symbol}-${c.id}-${c.result.period || ''}`, title: `${h.name}: ${c.side === 'add' ? '비중 추가' : '비중 축소'} 조건 충족`, body: `${c.member} · ${c.text}${c.result.actual != null ? ` (실제 ${c.result.actual}, ${c.result.period})` : ''}` });
+      } else if (c.result?.met === false) c.alerted = false;
+    }
+    const signal = signalOf(s.conditions);
+    if (signal.key === s.signalKey) return;
+    for (const p of state.proposals) if (p.symbol === h.symbol && p.status === 'pending') p.status = 'expired';
+    if (signal.side === 'conflict') await say({ id: `watch-${h.symbol}-conflict`, title: `${h.name}: 추가·축소 조건이 함께 충족`, body: '주문 제안을 만들지 않았습니다. 조건을 직접 확인하세요.' });
+    const price = h.market === 'us' ? h.priceUsd : h.priceKrw;
+    const pl = price > 0 && plan({ side: signal.side, weights: s.weights, quantity: h.quantity, priceKrw: h.priceKrw, totalKrw: state.totalKrw });
+    if (pl) {
+      const p = newProposal({ holding: h, plan: pl, price, signal, hours: settings.proposalHours });
+      state.proposals.unshift(p);
+      state.proposals = state.proposals.slice(0, 200);
+      await say({ id: p.id, title: `${h.name}: ${pl.side === 'sell' ? '매도' : '매수'} ${pl.qty}주 승인 대기`, body: `비중 ${pl.currentPct}% → ${pl.targetPct}%. ${settings.proposalHours}시간 안에 맥의 조건 감시 화면에서 승인하세요.` });
+    }
+    s.signalKey = signal.key;
+  }
+
+  async function run() {
+    if (running) return { ok: false, error: '이미 확인 중입니다' };
+    running = true;
+    try {
+      const settings = await loadSettings();
+      try { await sync(); }
+      catch (e) {
+        state.error = `토스 조회 실패: ${e.message}`;
+        if (state.sessionAlertDay !== dayKST()) {
+          state.sessionAlertDay = dayKST();
+          await say({ id: 'watch-session', kind: 'fail', title: '조건 감시: 토스 조회 실패', body: '로그인이 만료됐을 수 있습니다. 다시 로그인하세요.' });
+        }
+        return { ok: false, error: state.error };
+      }
+      state.error = null;
+      for (const h of state.holdings) {
+        try { await judge(h, settings); }
+        catch (e) { stockOf(h.symbol).error = e.message; }
+      }
+      state.lastRunAt = new Date().toISOString();
+      return { ok: true };
+    } finally {
+      await save();
+      running = false;
+    }
+  }
+
+  // 매일 18시(한국 시간) 이후 한 번
+  async function tick(now = new Date()) {
+    const hour = Number(now.toLocaleString('en-US', { timeZone: 'Asia/Seoul', hour: '2-digit', hourCycle: 'h23' }));
+    if (hour < 18 || state.runDay === dayKST(now)) return;
+    if ((await run()).ok) { state.runDay = dayKST(now); await save(); }
+  }
+
+  const approver = createApprover({ toss, loadSettings, save, proposals: () => state.proposals });
+
+  return {
+    init, run, tick, draft, update, save,
+    state: () => state,
+    sync: async () => { await sync(); await save(); },
+    consult: (symbol) => {
+      const h = state.holdings.find((x) => x.symbol === symbol);
+      if (!h) throw new Error('보유 종목이 아닙니다');
+      return analyst('POST', '/v1/consults', { symbol: h.symbol, name: h.name, nation: h.market === 'kr' ? 'KOR' : 'USA', question: '지금 보유 중입니다. 어떤 조건에서 비중을 늘리거나 줄여야 하나요?' });
+    },
+    approve: async (id) => {
+      if (running) return { ok: false, error: '조건 확인 중입니다. 끝난 뒤 승인하세요.' };
+      return approver(id);
+    },
+    reject: async (id) => {
+      const p = state.proposals.find((x) => x.id === id && x.status === 'pending');
+      if (!p) return { ok: false, error: '대기 중인 제안이 아닙니다' };
+      p.status = 'rejected';
+      await save();
+      return { ok: true };
+    },
+  };
+}
+
+async function analystRequest(method, url, body) {
+  const token = (await readFile(env.ANALYST_TOKEN_FILE, 'utf8')).trim();
+  const r = await fetch(env.ANALYST_URL + url, { method, headers: { authorization: `Bearer ${token}`, ...(body ? { 'content-type': 'application/json' } : {}) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(30_000) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || `분석 서버 HTTP ${r.status}`);
+  return j;
+}
+
+async function sendNotification(n) {
+  const token = (await readFile(env.NOTIFY_TOKEN_FILE, 'utf8')).trim();
+  const r = await fetch(env.NOTIFY_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-notify-token': token }, body: JSON.stringify({ kind: 'info', ...n, page: 'stocks', source: 'tosswatch' }), signal: AbortSignal.timeout(10_000) });
+  if (!r.ok) throw new Error(`HTTP ${r.status}`);
+}
