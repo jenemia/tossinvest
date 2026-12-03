@@ -9,8 +9,8 @@
 .sd-line-head { display: flex; align-items: center; gap: 8px; }
 .sd-line-head > b { flex: 1; min-width: 0; }
 .sd-pill { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 99px; background: var(--bg); color: var(--muted); border: 1px solid transparent; white-space: nowrap; }
-.sd-pill.met { background: var(--fg); color: var(--card); }
-.sd-pill.unmet { background: transparent; border-color: var(--line); }
+.sd-pill.met { background: var(--up); color: #fff; }
+.sd-pill.unmet { background: var(--down); color: #fff; }
 .sd-switch { display: flex; align-items: center; gap: 4px; font-size: 12px; color: var(--muted); cursor: pointer; white-space: nowrap; }
 .sd-switch input { appearance: none; width: 34px; height: 20px; border-radius: 99px; background: var(--line); position: relative; margin: 0; cursor: pointer; }
 .sd-switch input::after { content: ''; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: left .15s; }
@@ -18,7 +18,8 @@
 .sd-switch input:checked::after { left: 16px; }
 .sd-meter { position: relative; height: 8px; border-radius: 4px; background: var(--bg); margin-top: 8px; }
 .sd-meter i { display: block; height: 100%; border-radius: 4px; background: #8b95a1; }
-.sd-meter i.met { background: var(--accent); }
+.sd-meter i.met { background: var(--up); }
+.sd-meter i.unmet { background: var(--down); }
 .sd-meter em { position: absolute; top: -3px; width: 2px; height: 14px; background: var(--fg); }
 .sd-nums { font-size: 12px; color: var(--muted); margin-top: 6px; font-variant-numeric: tabular-nums; }
 .sd-line details { margin-top: 6px; font-size: 13px; }

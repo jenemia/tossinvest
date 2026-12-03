@@ -13,9 +13,10 @@ async function call(url, body) {
 }
 
 const option = (v, label, now) => `<option value="${esc(v)}"${v === now ? ' selected' : ''}>${esc(label)}</option>`;
+const metSpan = (v, other) => (v === true ? '<span style="color:#f04452">✓ 충족</span>' : v === false ? '<span style="color:#3182f6">✕ 미충족</span>' : other);
 const resultText = (r) => {
   if (!r) return '<span class="sub">미판정</span>';
-  const head = r.met === true ? '✅ 충족' : r.met === false ? '미충족' : '확인 불가';
+  const head = metSpan(r.met, '확인 불가');
   const links = (r.sources || []).map((u, i) => `<a href="${esc(u)}" target="_blank" rel="noreferrer">출처${i + 1}</a>`).join(' ');
   return `${head}<div class="sub">${r.ai ? 'AI 판정 · ' : ''}${r.actual != null ? `실제 ${esc(r.actual)} ` : ''}${esc(r.period || '')} ${esc(r.note || '')} ${links}</div>`;
 };
@@ -29,13 +30,12 @@ const row = (c) => `<tr data-id="${esc(c.id || '')}" data-member="${esc(c.member
   <td>${resultText(c.result)}</td>
   <td><button data-act="del" aria-label="삭제">×</button></td></tr>`;
 
-const metText = (v) => (v === true ? '✅ 충족' : v === false ? '미충족' : '발표 대기');
 const linesHtml = (lines = []) => (lines.length ? `<div class="table"><table><thead><tr><th>알림</th><th>주문 반영</th><th>구분</th><th>묶은 조건 (위원이 말한 값의 평균)</th><th>판정</th></tr></thead><tbody>${lines.map((l) => `<tr>
   <td><input type="checkbox" data-line="alert" value="${esc(l.key)}"${l.on ? ' checked' : ''}></td>
   <td><input type="checkbox" data-line="order" value="${esc(l.key)}"${l.order ? ' checked' : ''}${l.on ? '' : ' disabled'}></td>
   <td>${l.side === 'add' ? '매수' : '매도'}</td>
   <td>${esc(l.label)}${l.estimated ? ' <span class="sub">추정 기준</span>' : ''} <span class="sub">${esc(l.members.map((m) => m.member).join(', '))}</span></td>
-  <td>${metText(l.met)}${l.actual != null ? ` <span class="sub">실제 ${esc(l.actual)} (${esc(l.actualPeriod)})</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
+  <td>${metSpan(l.met, '발표 대기')}${l.actual != null ? ` <span class="sub">실제 ${esc(l.actual)} (${esc(l.actualPeriod)})</span>` : ''}</td></tr>`).join('')}</tbody></table></div>` : '');
 
 function stockHtml(h) {
   const s = S.stocks[h.symbol] || { conditions: [] };
