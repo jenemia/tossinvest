@@ -158,15 +158,16 @@ async function serveUi(req, res, url) {
 // PDF: 서버가 자기 화면(/ui/?print=1)을 Chrome 으로 인쇄한다. 주소는 서버가 만들고 요청이 보낸 URL·HTML 은 받지 않는다.
 let printing = 0; // Chrome 을 동시에 많이 띄우지 않는다
 async function handlePdf(res, kind, id) {
-  const { code, body } = await (kind === 'consults' ? consults : recommends).get(id);
+  const { code, body } = await { consults, recommends, reports }[kind].get(id);
   if (!body.ok) return json(res, code, body);
   const c = body.data;
   const ready = kind === 'consults' ? c.status !== 'running' && c.consensus : c.status === 'done';
   if (!ready) return json(res, 409, { ok: false, error: '결과가 완성된 뒤에 PDF 를 받을 수 있습니다' });
   if (printing >= cfg.MAX_RUNNING) return json(res, 429, { ok: false, error: '다른 PDF 를 만드는 중입니다. 잠시 뒤 다시 시도하세요.' });
-  const tab = kind === 'consults' ? 'consult' : 'recommend';
+  const tab = { consults: 'consult', recommends: 'recommend', reports: 'analysis' }[kind];
   const name = kind === 'consults' ? pdfName(['종목상담', c.title, c.symbol], c.createdAt)
-    : pdfName(['종목추천', c.monthly && `${c.monthly}_정기`], c.createdAt);
+    : kind === 'recommends' ? pdfName(['종목추천', c.monthly && `${c.monthly}_정기`], c.createdAt)
+    : pdfName(['주식분석', c.summary?.name || c.title, c.summary?.ticker], c.finishedAt || c.createdAt);
   printing++;
   try {
     const buf = await printToPdf(`http://${cfg.HOST}:${cfg.PORT}/ui/?print=1&k=${PRINT_KEY}#${tab}/${c.id}`);
@@ -195,7 +196,7 @@ const server = http.createServer(async (req, res) => {
       return json(res, 415, { ok: false, error: 'application/json 으로 보내세요' });
     }
 
-    const pm = url.pathname.match(/^\/v1\/(consults|recommends)\/([\w-]+)\/pdf$/);
+    const pm = url.pathname.match(/^\/v1\/(consults|recommends|reports)\/([\w-]+)\/pdf$/);
     if (pm && req.method === 'GET') return await handlePdf(res, pm[1], pm[2]);
 
     const cm = url.pathname.match(/^\/v1\/consults(?:\/([\w-]+)(\/messages)?)?$/);

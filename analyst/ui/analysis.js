@@ -227,7 +227,13 @@ async function openReport(id) {
     view.innerHTML = reportActions(rep) + `<h2>${esc(rep.title)}</h2><div class="err">리포트 생성 실패: ${esc(rep.error)}</div>`;
     return;
   }
-  view.innerHTML = reportActions(rep) + ratingBox(rep) + `<article class="report">${markdown(rep.body || '')}</article>`;
+  view.innerHTML = reportActions(rep) + printHead(rep) + ratingBox(rep) + `<article class="report">${markdown(rep.body || '')}</article>`;
+}
+
+// PDF 에만 나오는 머리말: 작성 시각과 요청할 때 적은 질문
+function printHead(rep) {
+  const at = new Date(rep.finishedAt || rep.createdAt).toLocaleString('ko-KR');
+  return `<div class="print-only sub">AI 리서치 · 작성 ${esc(at)}${rep.input?.notes ? ` · 질문: ${esc(rep.input.notes)}` : ''}</div>`;
 }
 
 function ratingBox(rep) {
@@ -254,16 +260,17 @@ function ratingBox(rep) {
   </div>`;
 }
 
-// ───────── 삭제·HTML 다운로드 ─────────
+// ───────── 삭제·PDF 다운로드 ─────────
 function reportActions(rep) {
   return `<div class="report-actions">
-    ${rep.status === 'done' ? '<button type="button" data-act="download">HTML 다운로드</button>' : ''}
+    ${pdfButton(rep.status === 'done')}
     <button type="button" data-act="delete" class="danger">삭제</button>
   </div>`;
 }
 
 $('#an-view').addEventListener('click', async (e) => {
-  const act = e.target.closest('button[data-act]')?.dataset.act;
+  const button = e.target.closest('button[data-act]');
+  const act = button?.dataset.act;
   const id = viewing;
   if (!act || !id) return;
   if (act === 'delete') {
@@ -276,35 +283,5 @@ $('#an-view').addEventListener('click', async (e) => {
     if (location.hash !== '#analysis') history.replaceState(null, '', '#analysis');
     loadReports();
   }
-  if (act === 'download') downloadHtml(id);
+  if (act === 'pdf') downloadPdf(button, `./api/reports/${encodeURIComponent(id)}/pdf`);
 });
-
-// 화면에 그린 리포트 + 스타일을 한 파일로 묶는다(도표는 데이터 URI 라 오프라인에서도 보인다).
-async function downloadHtml(id) {
-  const r = await (await fetch(`./api/reports/${encodeURIComponent(id)}`)).json();
-  if (!r.ok) return;
-  const rep = r.data;
-  const css = await (await fetch(`${UI_BASE}style.css`)).text();
-  const s = rep.summary || {};
-  const title = `${s.name || rep.title}${s.ticker ? ` (${s.ticker})` : ''} 분석 리포트`;
-  const html = `<!doctype html>
-<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${esc(title)}</title>
-<style>${css}
-body { max-width: 980px; margin: 0 auto; padding: 24px 20px; }
-.export-head { color: var(--muted); font-size: 12px; margin-bottom: 12px; }
-@media print { .fig img { max-width: 100%; height: auto; } }
-</style></head>
-<body><div class="panel">
-<div class="export-head">AI 리서치 · 작성 ${esc(new Date(rep.finishedAt || rep.createdAt).toLocaleString('ko-KR'))}${rep.input?.notes ? ` · 질문: ${esc(rep.input.notes)}` : ''}</div>
-${ratingBox(rep)}
-<article class="report">${markdown(rep.body || '')}</article>
-</div></body></html>`;
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(new Blob([html], { type: 'text/html;charset=utf-8' }));
-  const date = (rep.finishedAt || rep.createdAt || '').slice(0, 10);
-  a.download = `${(s.name || rep.title).replace(/[\\/:*?"<>|]/g, '')}_${s.ticker || ''}_${date}.html`;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-}
-

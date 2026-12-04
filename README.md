@@ -24,7 +24,7 @@ WebView                   ┘  /ui/  분석 화면(JS·CSS), /ui/?k=<토큰> →
 | `POST /v1/consults` · `POST /v1/consults/:id/messages` | 상담 시작 · 추가 질문. 즉시 `{ok, id}` 를 돌려주고 `GET` 으로 진행(`status`·`stage`)을 확인 |
 | `GET·DELETE /v1/consults[/:id]` · `GET /v1/consults/:id/pdf` | 목록·조회·삭제·PDF |
 | `POST /v1/recommends` · `GET·DELETE /v1/recommends[/:id]` · `…/pdf` | 종목 추천 |
-| `POST /v1/reports` · `GET·DELETE /v1/reports[/:id]` | 주식분석 리포트 |
+| `POST /v1/reports` · `GET·DELETE /v1/reports[/:id]` · `…/pdf` | 주식분석 리포트 |
 | `GET /v1/search?q=` · `GET /v1/performance` | 종목 검색 · 성적표 |
 | `GET /v1/health` | 인증 없이 상태·claude 실행 부하 확인 |
 
@@ -95,7 +95,7 @@ tossctl skill install                # tossctl 스킬 설치
   - 리포트 작성 claude는 이 스킬 폴더만 `Read` 할 수 있다(그 밖의 파일은 차단).
   - 도표는 `<img>` 데이터 URI로 표시하므로 SVG 안의 스크립트·외부 리소스는 실행되지 않는다.
   - Claude Code에도 플러그인으로 설치되어 있다(`diagram-design@diagram-design`, user scope). 대화 중 도표가 필요하면 바로 쓸 수 있다.
-- 리포트 화면의 **HTML 다운로드**(도표 포함 단일 파일, 오프라인 열람 가능)와 **삭제** 버튼.
+- 리포트 화면의 **PDF 다운로드**(도표 포함 A4, 작성이 끝난 리포트만)와 **삭제** 버튼.
 - 모델: Sonnet (`REPORT_MODEL=sonnet`, launchd plist에 설정). claude.ai 구독 로그인으로 실행되어 별도 과금은 없고 구독 사용 한도에서 차감된다. 리포트에 남는 `cost`는 API 정가 환산 추정치다. 동시 2건까지. 결과는 `analyst/data-store/reports/<id>.json`에 저장된다. 모델 설정(`REPORT_MODEL=sonnet`)은 이제 `com.sean.analyst` plist 에 있다.
 - 환경변수: `REPORT_MODEL`(기본: claude 기본 모델), `REPORT_TIMEOUT_MIN`(기본 20), `CLAUDE`(CLI 경로), `DIAGRAM_SKILL`(스킬 경로).
 
@@ -163,15 +163,15 @@ tossctl skill install                # tossctl 스킬 설치
 - 점수-초과수익 순위 상관(스피어만)은 표본 20건부터, 30건 미만이면 '참고만' 표시를 한다.
 - 한계: 삭제한 상담·추천은 성적에서도 빠진다. 같은 시기의 판단은 시장 상황을 공유해서 표본 수만큼 독립적이지 않다.
 
-## 상담·추천 PDF 다운로드
+## 상담·추천·주식분석 PDF 다운로드
 
-상담과 추천 결과 화면 위의 **PDF 다운로드** 버튼(A4). 상담은 위원 의견이 있고 답변 중이 아닐 때, 추천은 완료된 기록에만 나온다. 코드는 `analyst/render/pdf.mjs`.
+상담과 추천 결과 화면 위의 **PDF 다운로드** 버튼(A4). 상담은 위원 의견이 있고 답변 중이 아닐 때, 추천과 주식분석 리포트는 완료된 기록에만 나온다. 코드는 `analyst/render/pdf.mjs`.
 
 - 서버가 맥의 Google Chrome 을 headless 로 띄워 자기 화면을 `?print=1` 로 열고 인쇄한다. claude 는 부르지 않는다. 브라우저가 보낸 HTML·URL 은 받지 않고 저장된 결과의 id 만 받는다.
 - 인쇄용 화면은 밝은 색이고 계좌 조회를 하지 않는다. 접힌 위원 의견과 후보 표를 펼치고, 마우스를 올려야 보이던 후보 선정 이유를 글로 쓴다. 지난 추천 비교의 위원별 변화 칩에 달린 이유 툴팁은 PDF 에 없다.
 - 화면(`public/`)을 바꾸면 PDF 에도 그대로 반영된다. 배치만 `style.css` 의 `.print` 규칙에서 고친다.
 - 환경변수 `CHROME`(Chrome 실행 파일 경로). 동시 2건까지.
-- API: `GET /api/consults/<id>/pdf`, `GET /api/recommends/<id>/pdf`
+- API: `GET /api/consults/<id>/pdf`, `GET /api/recommends/<id>/pdf`, `GET /api/reports/<id>/pdf`
 
 ## 운영
 
