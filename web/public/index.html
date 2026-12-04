@@ -45,6 +45,7 @@
     <thead><tr><th>종목</th><th class="n">수량</th><th class="n">평균가</th><th class="n">현재가</th><th class="n">평가금액</th><th class="n">평가손익</th><th class="n">수익률</th><th class="n">오늘</th></tr></thead>
     <tbody></tbody>
   </table></div>
+  <div id="sold" class="sd-chips" hidden></div>
 </section>
 
 <section class="panel">
@@ -60,6 +61,7 @@
 <main id="view-stock" data-view="stock" hidden>
   <a class="sd-back" href="#home">← 보유 종목</a>
   <section class="panel"><div id="sd-head"></div><div id="sd-summary" class="stats"></div></section>
+  <section class="panel"><h2>거래 기록 <span class="count">저가 매수분부터 짝지음 · 세전</span></h2><div id="sd-trades"></div></section>
   <section class="panel" id="sd-chart-panel"><h2>분기 실적과 조건 기준선</h2><div id="sd-chart"></div></section>
   <section class="panel"><h2><span class="up">매수(추가) 조건</span></h2><div id="sd-add" class="sd-lines"></div></section>
   <section class="panel"><h2><span class="down">매도(축소) 조건</span></h2><div id="sd-reduce" class="sd-lines"></div></section>

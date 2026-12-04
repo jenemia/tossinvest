@@ -83,6 +83,15 @@ function renderPositions(r) {
   }).join('');
 }
 
+// 전량 매도한 종목은 보유 목록에 없으므로 따로 거래 기록으로 가는 길을 둔다
+async function renderSold() {
+  const r = await api('trades');
+  if (!r.ok) return;
+  const sold = r.data.filter((s) => s.quantity < 1e-6);
+  $('#sold').hidden = !sold.length;
+  $('#sold').innerHTML = `<small>거래했던 종목</small>${sold.map((s) => `<a href="#stock/${esc(s.symbol)}">${esc(s.name)}</a>`).join('')}`;
+}
+
 const SIDE = { buy: '매수', sell: '매도', BUY: '매수', SELL: '매도' };
 function renderOrders(r) {
   const tb = $('#orders tbody');
@@ -114,6 +123,7 @@ async function load(fresh = false) {
   renderList('#index', index, ['indices'], indexRow);
   renderList('#fx', fx, ['rates'], fxRow);
   renderOrders(orders);
+  renderSold();
   $('#updated').textContent = `갱신 ${new Date().toLocaleTimeString('ko-KR')}`;
   busy = false; $('#refresh').disabled = false;
 }

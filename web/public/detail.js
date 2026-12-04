@@ -148,6 +148,40 @@ const sdLoad = async (symbol, turn) => {
   return r;
 };
 
+// 거래 기록: 매도마다 짝지은 저가 매수분 대비 수익률과 평균법 수익률을 함께 보여 준다
+function sdTrades(r) {
+  if (!r.ok) return `<div class="err">${esc(r.error)}</div>`;
+  const warn = (text) => `<div class="err">${esc(text)}</div>`;
+  const stale = r.syncError ? warn(`새 체결을 가져오지 못해 저장된 기록을 보여 줍니다: ${friendly(r.syncError)}`) : '';
+  const d = r.data;
+  if (!d) return `${stale}${sdEmpty('체결 기록이 없습니다')}`;
+  const money = (v) => (v == null ? '-' : d.currency === 'USD' ? `$${num(v, 2)}` : krw(v));
+  const ret = (v) => `<span class="${sign(v)}">${pct(v)}</span>`;
+  const stat = (label, value, note, tone = '') => `<div class="stat"><span>${label}</span><b class="${tone}">${value}</b><small>${note}</small></div>`;
+  const table = (head, rows) => `<div class="table-wrap"><table><thead><tr>${head.map(([h, n]) => `<th${n ? ' class="n"' : ''}>${h}</th>`).join('')}</tr></thead><tbody>${rows}</tbody></table></div>`;
+
+  const mismatch = d.heldQuantity != null && Math.abs(d.heldQuantity - d.quantity) > 1e-6
+    ? warn(`기록으로 계산한 잔량 ${num(d.quantity, 6)}주가 실제 잔고 ${num(d.heldQuantity, 6)}주와 다릅니다(입출고·분할 등). 수익률을 확인해 주세요.`) : '';
+  const stats = `<div class="stats">${[
+    stat('남은 수량', `${num(d.quantity, 6)}주`, '기록 기준'),
+    stat('평단가', money(d.averagePrice), '평균법'),
+    stat('남은 매수분 평균', money(d.lotAveragePrice), '저가부터 매도한 기준'),
+    stat('남은 최저 매수가', money(d.lowestPrice), '다음 매도에 짝지을 가격'),
+    stat('누적 실현손익', signed(d.realized, money), '저가 매칭 · 세전', sign(d.realized)),
+  ].join('')}</div>`;
+
+  const lots = d.lots.length ? `<h3>남은 매수분</h3>${table([['매수일'], ['매수가', 1], ['남은 수량', 1], ['현재가 대비', 1]],
+    [...d.lots].sort((a, b) => a.price - b.price).map((l) => `<tr><td>${esc(l.date)}</td><td class="n">${money(l.price)}</td><td class="n">${num(l.left, 6)}</td><td class="n">${ret(d.currentPrice ? (d.currentPrice / l.price - 1) * 100 : null)}</td></tr>`).join(''))}` : '';
+
+  const matches = (t) => `${t.matches.map((m) => `<div>${esc(m.date)} 매수 ${money(m.price)} × ${num(m.qty, 6)}주 → ${ret(m.rate)}</div>`).join('')}${t.unmatched ? `<div>매수 기록 없음 ${num(t.unmatched, 6)}주 (수익률에서 제외)</div>` : ''}`;
+  const history = table([['날짜'], ['구분'], ['수량', 1], ['체결가', 1], ['저가 매수 대비', 1], ['평단가 대비', 1]],
+    [...d.rows].reverse().map((t) => `<tr><td>${esc(t.date)}</td><td class="${t.side === 'buy' ? 'up' : 'down'}">${SIDE[t.side]}</td><td class="n">${num(t.qty, 6)}</td><td class="n">${money(t.price)}</td>${t.side === 'sell'
+      ? `<td class="n">${ret(t.lotRate)}</td><td class="n">${ret(t.averageRate)}</td></tr><tr class="sd-match"><td colspan="6">${matches(t)}</td></tr>`
+      : '<td></td><td></td></tr>'}`).join(''));
+
+  return `${stale}${mismatch}${stats}${lots}<h3>매수·매도 내역</h3>${history}`;
+}
+
 async function showStock() {
   const [tab, raw] = location.hash.slice(1).split('/');
   if (tab !== 'stock' || !/^[A-Za-z0-9.-]{1,20}$/.test(raw || '')) return;
@@ -155,10 +189,16 @@ async function showStock() {
   sdSymbol = raw;
   window.scrollTo({ top: 0 });
   $('#sd-head').innerHTML = `<h2 id="sd-title">${esc(raw)}</h2><div id="sd-status" class="sub">불러오는 중…</div>`;
-  for (const id of ['#sd-summary', '#sd-chart', '#sd-add', '#sd-reduce', '#sd-unknown', '#sd-alerts', '#sd-consults']) $(id).innerHTML = '';
+  for (const id of ['#sd-summary', '#sd-chart', '#sd-add', '#sd-reduce', '#sd-unknown', '#sd-alerts', '#sd-consults', '#sd-trades']) $(id).innerHTML = '';
   $('#sd-chart-panel').hidden = $('#sd-unknown-panel').hidden = true;
   await Promise.all([
     sdLoad(raw, turn).then((r) => { if (turn === sdTurn && r.data?.name) $('#sd-title').textContent = `${r.data.name} (${raw})`; }),
+    api(`trades/${encodeURIComponent(raw)}`).then((r) => {
+      if (turn !== sdTurn) return;
+      $('#sd-trades').innerHTML = sdTrades(r);
+      // 감시 대상이 아닌 종목은 거래 기록의 이름을 쓴다
+      if (r.data?.name && $('#sd-title').textContent === raw) $('#sd-title').textContent = `${r.data.name} (${raw})`;
+    }),
     sdConsults(raw).then((html) => { if (turn === sdTurn) $('#sd-consults').innerHTML = html; }),
   ]);
 }

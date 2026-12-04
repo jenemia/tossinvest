@@ -9,6 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { createLogin } from './login.mjs';
+import { createTradeStore } from './trades.mjs';
 
 const HOST = '127.0.0.1';
 const PORT = Number(process.env.PORT || 4210);
@@ -17,6 +18,7 @@ const ANALYST_URL = (process.env.ANALYST_URL || 'http://127.0.0.1:4220').replace
 const ANALYST_TOKEN_FILE = process.env.ANALYST_TOKEN_FILE || path.join(os.homedir(), '.config/analyst/token');
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(ROOT, 'public');
+const DATA_DIR = process.env.STOCKS_DATA_DIR || path.join(ROOT, 'data-store');
 
 // id → [tossctl 인자, 캐시 초]
 const QUERIES = {
@@ -66,6 +68,37 @@ const query = (id) => cached(id, QUERIES[id][1], () => runTossctl(QUERIES[id][0]
 // 인증이 끝나면 로그아웃 상태로 저장된 조회 결과를 버린다.
 const login = createLogin({ bin: TOSSCTL, onDone: () => cache.clear() });
 for (const sig of ['SIGTERM', 'SIGINT']) process.on(sig, () => { login.cancel(); process.exit(0); });
+
+// ───────── 거래 기록 ─────────
+const trades = createTradeStore({ dir: DATA_DIR, run: runTossctl });
+const syncTrades = () => cached('trades-sync', 60, () => trades.sync().catch((e) => ({ ok: false, error: e.message })))
+  .then((r) => { if (!r.ok) console.log(`거래 기록 동기화 실패: ${r.error}`); return r; });
+const positionList = (r) => {
+  const list = Array.isArray(r.data) ? r.data : r.data?.positions || r.data?.items;
+  return r.ok && Array.isArray(list) ? list : null;
+};
+
+// 잔고를 조회할 때마다 그날의 잔고와 새 체결을 저장한다(응답은 기다리지 않는다)
+let savedBalanceAt = null;
+function keepRecords(r) {
+  const list = positionList(r);
+  if (!list || r.fetchedAt === savedBalanceAt) return;
+  savedBalanceAt = r.fetchedAt;
+  trades.saveBalance(list).catch((e) => console.log(`잔고 저장 실패: ${e.message}`));
+  syncTrades();
+}
+
+// 동기화에 실패해도 저장해 둔 기록은 보여 준다
+async function tradesApi(res, symbol) {
+  try {
+    const synced = await syncTrades();
+    const data = symbol ? await trades.detail(symbol, positionList(await query('positions'))) : await trades.symbols();
+    json(res, 200, { ok: true, data, syncError: synced.ok ? null : synced.error });
+  } catch (e) {
+    console.log(`거래 기록 조회 실패: ${e.message}`);
+    json(res, 200, { ok: false, error: '거래 기록을 읽지 못했습니다' });
+  }
+}
 
 // ───────── 분석 서버로 전달 ─────────
 const json = (res, code, v) => res.writeHead(code, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' }).end(JSON.stringify(v));
@@ -121,8 +154,8 @@ async function watchHook(url, body) {
 // 잔고의 종목 목록이 바뀌면 감시 서버에 알린다. 새 종목인지는 감시 서버가 가린다.
 let heldKey = null;
 function noticeHoldings(r) {
-  const list = Array.isArray(r.data) ? r.data : r.data?.positions || r.data?.items;
-  if (!r.ok || !Array.isArray(list)) return;
+  const list = positionList(r);
+  if (!list) return;
   const key = list.map((p) => p.symbol).sort().join(',');
   if (key === heldKey) return;
   heldKey = key;
@@ -178,12 +211,21 @@ const server = http.createServer(async (req, res) => {
   const w = url.pathname.match(/^\/api\/watch\/([A-Za-z0-9.-]{1,20})$/);
   if (w) return watchDetail(res, w[1]);
 
+  const h = url.pathname.match(/^\/api\/trades(?:\/([A-Za-z0-9.-]{1,20}))?$/);
+  if (h) {
+    if (url.searchParams.has('fresh')) cache.delete('trades-sync');
+    return tradesApi(res, h[1]);
+  }
+
   const m = url.pathname.match(/^\/api\/([a-z]+)$/);
   if (m) {
     if (!QUERIES[m[1]]) { res.writeHead(404).end(); return; }
     if (url.searchParams.has('fresh')) cache.delete(m[1]);
     const result = await query(m[1]);
-    if (m[1] === 'positions') noticeHoldings(result);
+    if (m[1] === 'positions') {
+      noticeHoldings(result);
+      keepRecords(result);
+    }
     return json(res, 200, result);
   }
 

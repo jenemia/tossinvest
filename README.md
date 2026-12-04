@@ -1,6 +1,7 @@
 # 토스증권 주식 연동 (tossctl)
 
 - CLI: [tossinvest-cli](https://github.com/JungHoonGhae/tossinvest-cli) `tossctl` 0.58.0 (Homebrew 설치, `/opt/homebrew/bin/tossctl`)
+- 거래 기록: 종목 상세 화면에서 매도를 **가장 싼 매수분부터** 짝지은 수익률(세전)과 평단가 대비 수익률을 보여 준다. 체결·일별 잔고는 `web/data-store/`(git 제외). 시험: `node --test web/tests/*.test.mjs`
 - 웹: `web/` — 조회 전용 Node 서버, `127.0.0.1:4210`, launchd `com.sean.stocks`, 로그 `~/Library/Logs/stocks.log`. 계좌 조회(tossctl)와 홈 화면만 맡고, 분석 요청은 분석 서버로 넘긴다.
 - 분석 서버: `analyst/` — 종목 상담·종목 추천·주식분석 리포트를 만드는 독립 서버, `127.0.0.1:4220`, launchd `com.sean.analyst`, 로그 `~/Library/Logs/analyst.log` (아래 "분석 서버" 참고)
 - 대시보드: https://your-host.example.ts.net/stocks/ (tailnet 전용)
