@@ -13,7 +13,7 @@ import shutil
 import subprocess
 from typing import Any, Dict, List, Optional
 
-TOSSCTL = os.environ.get("TOSSCTL") or shutil.which("tossctl") or "/opt/homebrew/bin/tossctl"
+TOSSCTL = os.environ.get("TOSSCTL") or shutil.which("tossctl") or "tossctl"
 
 
 class TossError(RuntimeError):

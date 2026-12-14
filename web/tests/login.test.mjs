@@ -4,7 +4,14 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
+import { readFileSync } from 'node:fs';
 import { createLogin } from '../login.mjs';
+
+// 프로세스가 살아 있는지. 리눅스 컨테이너처럼 init 이 자식을 거두지 않으면 끝난 프로세스가 좀비(Z)로 남으므로 죽은 것으로 본다.
+function alive(pid) {
+  try { process.kill(pid, 0); } catch { return false; }
+  try { return readFileSync(`/proc/${pid}/stat`, 'utf8').split(') ')[1]?.[0] !== 'Z'; } catch { return true; }
+}
 
 async function fake(script) {
   const dir = await mkdtemp(path.join(os.tmpdir(), 'toss-login-'));
@@ -61,5 +68,5 @@ test('취소하면 하위 프로세스까지 끝난다', async () => {
   login.cancel();
   assert.equal(login.status().step, 'idle');
   await new Promise((r) => setTimeout(r, 300));
-  assert.throws(() => process.kill(pid, 0));
+  assert.equal(alive(pid), false);
 });

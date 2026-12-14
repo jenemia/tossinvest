@@ -45,7 +45,7 @@ export function createService({ toss = realToss, metrics = fetchMetrics, extract
   };
   // 종목별 알림 이력을 남긴다. 푸시 전송에 실패해도 이력에는 남고 sent=false 다.
   const say = async (n, symbol = null) => {
-    const sent = await notify(n).then(() => true, (e) => { console.log(`알림 실패: ${e.message}`); return false; });
+    const sent = await notify(n).then((r) => r !== false, (e) => { console.log(`알림 실패: ${e.message}`); return false; });
     state.alerts = [{ symbol, at: new Date().toISOString(), title: n.title, body: n.body, sent }, ...state.alerts].slice(0, 500);
   };
 
@@ -320,8 +320,10 @@ async function analystRequest(method, url, body) {
   return j;
 }
 
+// 알림 주소가 없으면 보내지 않고 false 를 돌려준다(이력에는 sent=false 로 남는다).
 async function sendNotification(n) {
-  const token = (await readFile(env.NOTIFY_TOKEN_FILE, 'utf8')).trim();
-  const r = await fetch(env.NOTIFY_URL, { method: 'POST', headers: { 'content-type': 'application/json', 'x-notify-token': token }, body: JSON.stringify({ kind: 'info', ...n, page: 'stocks', source: 'tosswatch' }), signal: AbortSignal.timeout(10_000) });
+  if (!env.NOTIFY_URL) return false;
+  const token = env.NOTIFY_TOKEN_FILE ? (await readFile(env.NOTIFY_TOKEN_FILE, 'utf8')).trim() : '';
+  const r = await fetch(env.NOTIFY_URL, { method: 'POST', headers: { 'content-type': 'application/json', ...(token ? { 'x-notify-token': token } : {}) }, body: JSON.stringify({ kind: 'info', ...n, page: 'stocks', source: 'tosswatch' }), signal: AbortSignal.timeout(10_000) });
   if (!r.ok) throw new Error(`HTTP ${r.status}`);
 }

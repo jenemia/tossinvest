@@ -1,11 +1,15 @@
-// 상담·추천 결과 PDF: 맥에 설치된 Chrome 을 headless 로 띄워 이 서버의 인쇄용 화면(?print=1)을 그대로 인쇄한다.
+// 상담·추천 결과 PDF: 설치된 Chrome(또는 Chromium)을 headless 로 띄워 이 서버의 인쇄용 화면(?print=1)을 그대로 인쇄한다.
 // 주소는 서버가 만든다. 브라우저가 보낸 HTML·URL 은 받지 않는다.
 import { execFile } from 'node:child_process';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 
-const CHROME = process.env.CHROME || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome';
+// Chrome/Chromium 실행 파일. CHROME 으로 바꿀 수 있고, 없으면 운영체제별 기본 위치를 쓴다.
+const CHROME = process.env.CHROME || ({
+  darwin: '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+  win32: 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
+}[process.platform] ?? 'google-chrome');
 
 // 파일 이름에 못 쓰는 문자는 뺀다. 날짜는 한국 시간.
 export function pdfName(parts, iso) {

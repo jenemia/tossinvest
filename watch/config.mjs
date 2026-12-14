@@ -13,11 +13,13 @@ export const env = {
   PORT: Number(process.env.WATCH_PORT || 4230),
   DATA_DIR: process.env.WATCH_DATA_DIR || path.join(ROOT, 'data-store'),
   TOKEN_FILE: process.env.WATCH_TOKEN_FILE || path.join(home, '.config/tosswatch/token'),
-  TOSSCTL: process.env.TOSSCTL || '/opt/homebrew/bin/tossctl',
+  TOSSCTL: process.env.TOSSCTL || 'tossctl',
   ANALYST_URL: process.env.ANALYST_URL || 'http://127.0.0.1:4220',
   ANALYST_TOKEN_FILE: process.env.ANALYST_TOKEN_FILE || path.join(home, '.config/analyst/token'),
-  NOTIFY_URL: process.env.NOTIFY_URL || 'http://127.0.0.1:4200/api/notify',
-  NOTIFY_TOKEN_FILE: process.env.NOTIFY_TOKEN_FILE || path.join(home, 'Documents/my-dashboard/.notify-token'),
+  // 푸시 알림(선택). 비워 두면 알림은 화면의 알림 이력에만 남는다.
+  // Optional push endpoint. When unset, alerts are only kept in the in-app history.
+  NOTIFY_URL: process.env.NOTIFY_URL || '',
+  NOTIFY_TOKEN_FILE: process.env.NOTIFY_TOKEN_FILE || '',
   SWING_JOURNAL: process.env.SWING_JOURNAL || path.join(ROOT, '../swing/data/journal.sqlite'),
   AUTO: process.env.WATCH_AUTO !== 'off',
   ALLOW_LIVE: process.env.WATCH_ALLOW_LIVE === '1',

@@ -82,14 +82,16 @@ sqlite3 data/journal.sqlite "select as_of,symbol,action,final_action,thesis from
 
 ### 자동 실행 (launchd)
 
-`launchd/`: 국내는 평일 16:10, 미국은 화~토 07:10(KST)에 `daily`를 실행한다. 로그는 `~/Library/Logs/swingbot.log`.
+macOS 에서는 저장소 루트의 `scripts/launchd.sh` 로 등록한다. 국내는 평일 16:10, 미국은 화~토 07:10(맥의 현지 시각, 한국 시간대 기준)에 `daily`를 실행한다. 로그는 `~/Library/Logs/swingbot.log`.
 
 ```bash
-sh launchd/install.sh            # 등록
-sh launchd/install.sh uninstall  # 해제
+sh scripts/launchd.sh install swingbot.kr swingbot.us    # 등록 (저장소 루트에서)
+sh scripts/launchd.sh uninstall swingbot.kr swingbot.us  # 해제
 ```
 
-> ⚠ 현재 **해제 상태**. launchd에서 실행한 Python이 `~/Documents` 접근 권한(TCC) 대기로 멈췄다. 시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근(또는 파일 및 폴더)에서 `/opt/homebrew/bin/python3`(python3.14)를 허용한 뒤 등록할 것.
+> ⚠ 저장소가 `~/Documents` 같은 보호된 폴더에 있으면, launchd 로 실행한 Python 이 macOS 의 파일 접근 권한(TCC) 대기로 멈출 수 있다. 시스템 설정 → 개인정보 보호 및 보안 → 전체 디스크 접근(또는 파일 및 폴더)에서 사용하는 python3 를 허용하거나, 저장소를 보호되지 않은 폴더로 옮긴다.
+>
+> 리눅스 등에서는 cron 으로 같은 명령(`cd swing && python3 -m swingbot daily --market kr`)을 돌린다.
 
 ## 4. 종목별 지침 (`rules/`)
 

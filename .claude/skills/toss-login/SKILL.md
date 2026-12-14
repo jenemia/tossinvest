@@ -46,4 +46,4 @@ for i in {1..40}; do s=$(curl -s -H "$H" $L); case "$s" in *'"waiting"'*|*'"fail
 
 ## 서버가 꺼져 있을 때
 
-`launchctl kickstart -k gui/$(id -u)/com.sean.stocks` 로 다시 켠다. 그래도 안 되면 `tossctl auth login --link` 를 백그라운드로 실행하고 출력의 `Answer letter` 와 `QR URL` 을 전달한다.
+macOS 에서 launchd 로 등록했다면 `launchctl kickstart -k gui/$(id -u)/<LABEL_PREFIX>.stocks`(기본 `com.tossinvest.stocks`, `sh scripts/launchd.sh list` 로 확인)로 다시 켠다. 직접 실행했다면 `node web/server.mjs` 로 켠다. 그래도 안 되면 `tossctl auth login --link` 를 백그라운드로 실행하고 출력의 `Answer letter` 와 `QR URL` 을 전달한다.

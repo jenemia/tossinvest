@@ -12,8 +12,8 @@ import { createLogin } from './login.mjs';
 import { createTradeStore } from './trades.mjs';
 
 const HOST = '127.0.0.1';
-const PORT = Number(process.env.PORT || 4210);
-const TOSSCTL = process.env.TOSSCTL || '/opt/homebrew/bin/tossctl';
+const PORT = Number(process.env.WEB_PORT || process.env.PORT || 4210);
+const TOSSCTL = process.env.TOSSCTL || 'tossctl';
 const ANALYST_URL = (process.env.ANALYST_URL || 'http://127.0.0.1:4220').replace(/\/$/, '');
 const ANALYST_TOKEN_FILE = process.env.ANALYST_TOKEN_FILE || path.join(os.homedir(), '.config/analyst/token');
 const ROOT = path.dirname(fileURLToPath(import.meta.url));

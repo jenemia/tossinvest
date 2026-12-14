@@ -81,7 +81,7 @@ export function createReportService({ dir, marketContext, runClaude, diagramSkil
     if (Date.now() - skillPulledAt < 24 * 3600_000) return Promise.resolve();
     skillPulledAt = Date.now();
     const repo = path.resolve(diagramSkill, '../..');
-    return new Promise((resolve) => execFile('/usr/bin/git', ['-C', repo, 'pull', '--ff-only', '--quiet'], { timeout: 30_000 }, (err) => {
+    return new Promise((resolve) => execFile(process.env.GIT || 'git', ['-C', repo, 'pull', '--ff-only', '--quiet'], { timeout: 30_000 }, (err) => {
       if (err) console.log(`diagram-design 업데이트 실패: ${err.message.split('\n')[0]}`);
       resolve();
     }));
