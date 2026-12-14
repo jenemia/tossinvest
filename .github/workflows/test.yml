@@ -1,0 +1,46 @@
+name: test
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - run: node --test analyst/tests/*.test.mjs web/tests/*.test.mjs watch/tests/*.test.mjs
+
+  python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - run: python -m unittest llmcli.test_llmcli
+      - run: cd swing && python -m unittest discover -s tests
+      - run: cd value && python -m unittest discover -s tests
+
+  launchd-script:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          for s in stocks analyst tosswatch swingbot.kr swingbot.us; do
+            sh scripts/launchd.sh print "$s" > "/tmp/$s.plist"
+            python3 -c "import plistlib,sys; plistlib.load(open(sys.argv[1],'rb'))" "/tmp/$s.plist"
+          done
