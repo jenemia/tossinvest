@@ -189,7 +189,7 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname.startsWith('/ui/') && !url.pathname.startsWith('/ui/api/')) return await serveUi(req, res, url);
     // 화면이 ./api/... 로 부르는 요청은 /v1/... 과 같다
     if (url.pathname.startsWith('/ui/api/')) url.pathname = '/v1/' + url.pathname.slice('/ui/api/'.length);
-    if (url.pathname === '/v1/health') return json(res, 200, { ok: true, data: { service: 'analyst', version: 1, claude: claudeLoad() } });
+    if (url.pathname === '/v1/health') return json(res, 200, { ok: true, data: { service: 'analyst', version: 1, llm: claudeLoad(), claude: claudeLoad() } });
     if (!authorized(req)) return json(res, 401, { ok: false, error: '인증이 필요합니다' });
     // 본문이 있는 요청은 JSON 만 받는다(다른 사이트의 단순 POST 로 실행되지 않게)
     if (['POST', 'PUT', 'PATCH'].includes(req.method) && !/^application\/json/.test(req.headers['content-type'] || '')) {

@@ -5,3 +5,6 @@ vendor/
 analyst/data-store/
 watch/data-store/
 web/data-store/
+__pycache__/
+*.pyc
+.pytest_cache/

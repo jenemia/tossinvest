@@ -1,18 +1,22 @@
 """프롬프트 조립과 Claude 호출.
 
-API 키 대신 이 맥에 로그인된 `claude` CLI(-p 비대화 모드)를 쓴다. 도구는 모두 끈다(데이터는 프롬프트로만 준다).
+API 키 대신 로그인된 LLM CLI(기본 `claude -p`)를 쓴다. 도구는 모두 끈다(데이터는 프롬프트로만 준다).
+어떤 CLI 를 쓸지는 LLM_PROVIDER 로 고른다(저장소 루트 llmcli/ 참고).
 """
 from __future__ import annotations
 
 import json
-import os
 import re
-import shutil
-import subprocess
 from pathlib import Path
 from typing import Dict
 
-CLAUDE = os.environ.get("CLAUDE") or shutil.which("claude") or "claude"
+try:  # 저장소 루트의 llmcli (swing·value 가 같이 쓰는 LLM CLI 어댑터)
+    import llmcli
+except ImportError:  # pragma: no cover - PYTHONPATH 에 루트가 없을 때
+    import sys
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    import llmcli
+
 PROMPTS = Path(__file__).resolve().parent.parent / "prompts"
 DECIDE_PROMPT = "swing_trader_ko.md"
 REVIEW_PROMPT = "review_ko.md"
@@ -40,17 +44,9 @@ def ask(prompt_name: str, values: Dict[str, str], model: str = "", timeout: int 
     """prompts/<prompt_name> 의 [SYSTEM]/[USER] 로 claude 를 호출하고 JSON 을 돌려준다."""
     p = load_prompt(prompt_name)
     user = render(p["user"], values)
-    args = [CLAUDE, "-p", user, "--system-prompt", p["system"], "--output-format", "json",
-            "--no-session-persistence", "--tools", ""]
-    if model:
-        args += ["--model", model]
-    proc = subprocess.run(args, capture_output=True, text=True, timeout=timeout)
-    if proc.returncode != 0:
-        raise RuntimeError(f"claude 실패: {(proc.stderr or proc.stdout)[:400]}")
-    envelope = json.loads(proc.stdout)
-    text = envelope.get("result", "") if isinstance(envelope, dict) else str(envelope)
+    text, cost = llmcli.run(user, system=p["system"], model=model, timeout=timeout)
     out = parse_json(text)
-    out["_cost_usd"] = envelope.get("total_cost_usd") if isinstance(envelope, dict) else None
+    out["_cost_usd"] = cost
     return out
 
 
