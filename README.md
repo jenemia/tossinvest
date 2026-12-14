@@ -169,9 +169,9 @@ No test calls an LLM, a broker or the network.
 
 ## Acknowledgements
 
-- [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) (MIT): the investor-agent structure and persona prompts, read as text only.
-- [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design): chart rules for reports.
-- [JungHoonGhae/tossinvest-cli](https://github.com/JungHoonGhae/tossinvest-cli): the unofficial Toss Securities CLI.
+- [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) (MIT): the AI committee is a re-implementation of its design (not a fork). It borrows the idea of investor agents that judge independently and a consensus score averaged in code from each signal and confidence. Its persona prompts are read at runtime from your own clone in `vendor/`; no code or prompt text from it is included in this repository.
+- [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT): chart rules for reports, read at runtime from `vendor/`.
+- [JungHoonGhae/tossinvest-cli](https://github.com/JungHoonGhae/tossinvest-cli): the unofficial Toss Securities CLI (`tossctl`), called as an external program.
 
 This project is not affiliated with Toss Securities, Viva Republica, Naver, Yahoo, Anthropic, OpenAI or Google.
 

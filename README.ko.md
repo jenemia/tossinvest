@@ -122,9 +122,9 @@ python3 -m unittest llmcli.test_llmcli
 
 ## 감사의 말
 
-- [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) (MIT): 투자자 에이전트 구조와 페르소나 프롬프트(텍스트로만 읽음)
-- [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design): 리포트 도표 규칙
-- [JungHoonGhae/tossinvest-cli](https://github.com/JungHoonGhae/tossinvest-cli): 비공식 토스증권 CLI
+- [virattt/ai-hedge-fund](https://github.com/virattt/ai-hedge-fund) (MIT): AI 위원회는 이 저장소의 설계를 참고해 새로 구현했습니다(fork 아님). 투자자 에이전트가 서로 독립적으로 판단하고, 각자의 신호와 확신도를 코드로 평균해 합의 점수를 내는 방식을 따왔습니다. 페르소나 프롬프트는 각자 `vendor/` 에 받은 사본을 실행할 때 읽으며, 이 저장소에는 원본의 코드나 프롬프트 문장이 들어 있지 않습니다.
+- [cathrynlavery/diagram-design](https://github.com/cathrynlavery/diagram-design) (MIT): 리포트 도표 규칙(`vendor/` 에서 실행할 때 읽음)
+- [JungHoonGhae/tossinvest-cli](https://github.com/JungHoonGhae/tossinvest-cli): 비공식 토스증권 CLI(`tossctl`), 외부 프로그램으로 호출
 
 이 프로젝트는 토스증권(비바리퍼블리카), 네이버, 야후, Anthropic, OpenAI, Google 과 관련이 없습니다.
 
