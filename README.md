@@ -26,6 +26,16 @@
 - **Safety gates everywhere.** Read-only dashboard, paper trading by default, human approval before any order, and LLMs run with tools locked down.
 - **Zero runtime dependencies.** Plain Node.js and Python standard library. Clone and run.
 
+## Example output
+
+An AI-committee consultation on Anthropic (ANT), generated on 2026-12-01 with data as of that morning.
+
+<p align="center"><img src="docs/examples/consult-anthropic-ANT-2026-12-01.png" alt="Committee gauge and per-persona verdicts for Anthropic (ANT)" width="640"></p>
+
+Three of five personas leaned bearish and two neutral, for a code-computed consensus score of -0.46. The chair's take: strong revenue growth, but the price already assumes large future profits, so it would not buy at $106.45. Read the full six-page report (in Korean) in [docs/examples/consult-anthropic-ANT-2026-12-01.pdf](docs/examples/consult-anthropic-ANT-2026-12-01.pdf).
+
+The personas are AI characters modelled on well-known investing styles, not the views of the real people. The numbers are a snapshot of that day and will be out of date. This example is shared for free as a demonstration and is not investment advice.
+
 ## Features
 
 | Module | What it does | Port |
